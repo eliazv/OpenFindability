@@ -1,4 +1,5 @@
 import { createId } from "@/lib/id";
+import { collectRevenueCatProductCharts } from "@/lib/analytics/product-revenuecat";
 import type { MetricSnapshot, Project, SyncResult } from "@/lib/types";
 
 type RevenueCatOverviewMetrics = {
@@ -43,6 +44,10 @@ export async function syncRevenueCatProject(project: Project, date: string): Pro
   }
 
   const payload = (await response.json()) as RevenueCatOverviewMetrics;
+  // Chart permission is optional; a denied or unavailable chart must not
+  // discard a successful overview snapshot.
+  const charts = await collectRevenueCatProductCharts(project.revenueCatProjectId, apiKey, date);
+  const availableCharts = charts.charts.filter(c=>c.status==='available').length;
   const createdAt = new Date().toISOString();
 
   return {
@@ -50,7 +55,7 @@ export async function syncRevenueCatProject(project: Project, date: string): Pro
       source: "revenuecat",
       projectId: project.id,
       status: payload.metrics?.some(m=>typeof m.value==="number") ? "success" : "no_data",
-      message: `Imported RevenueCat overview metrics (snapshot ${date}).`,
+      message: `Imported RevenueCat overview metrics (snapshot ${date}); product charts ${availableCharts}/${charts.charts.length} available.`,
       inserted: { snapshots: 1, queries: 0, pages: 0 },
     },
     snapshots: [
@@ -65,7 +70,7 @@ export async function syncRevenueCatProject(project: Project, date: string): Pro
         activeTrials: metricValue(payload, "active_trials"),
         newCustomers: metricValue(payload, "new_customers"),
         currency: payload.currency,
-        rawJson: payload,
+        rawJson: { ...payload, _openfindability: { productRevenueCatCharts: charts } },
         createdAt,
       },
     ],
