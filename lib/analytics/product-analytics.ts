@@ -11,7 +11,7 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
   return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value;
 });
 const slug = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,79}$/);
-const origin = z.enum(["sync_limit","settings_plan_card","home_pro_crown","home_screen_sync_banner","landing_pricing","other"]);
+const origin = z.enum(["direct","landing_pricing","business_pricing","sidebar_upgrade","sidebar_usage","home_pro_crown","home_screen_sync_banner","account_menu","settings_plan_card","settings_plan_card_pro","settings_data_transfer_limit","sync_limit","add_edit_scadenza_web_attachment_warning","add_edit_scadenza_attachment_limit","team_attachment_requires_pro","custom_field_limit","label_limit","team_locked_upgrade","teams_screen_limit","team_members_limit","calendar_sync","calendar_import","detail_attachment_sync","email_digest_daily","email_digest","other"]);
 const segments = {
   platform: ["all"],
   app_version: ["other"],
@@ -29,7 +29,7 @@ const safeCheckoutSegment = (row: {dimension: keyof typeof segments; segment: st
   (row.dimension === "app_version" && /^[0-9.]{1,32}$/.test(row.segment));
 
 const signals = {
-  feature_limit_reached: ["team_locked","labels","team_attachments","team_members","cloud_sync","custom_fields","import","export","calendar","email_digest","other"],
+  feature_limit_reached: ["team_locked","labels","team_attachments","team_members","cloud_sync","custom_fields","import","export","import_export","calendar","email_digest","other"],
   purchase_failed: ["offer_unavailable","entitlement_not_active","auth_required","checkout_not_opened","checkout_error","other"],
   checkout_stage: ["store_requested","web_entry","web_requested","web_launched","sign_in_not_completed","other"],
   notification_permission_result: ["all"], notification_opened: ["all"],
@@ -86,7 +86,7 @@ export const productSnapshotSchema = z.strictObject({
   }),
   cohorts:z.strictObject({
     sync_limit:z.array(syncLimit).max(2),
-    paywall:z.array(paywall).max(32),
+    paywall:z.array(paywall).max(80),
     activation_d7:z.array(activation).max(2),
     checkout:z.array(checkout).max(500),
     trial_usage:z.array(trial).max(2),
