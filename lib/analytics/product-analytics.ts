@@ -28,6 +28,8 @@ const safeCheckoutSegment = (row: {dimension: keyof typeof segments; segment: st
   (segments[row.dimension] as readonly string[]).includes(row.segment) ||
   (row.dimension === "app_version" && /^[0-9.]{1,32}$/.test(row.segment));
 
+const completionSources = ["card_button", "swipe", "detail", "desktop_row", "bulk_action", "notification", "other"] as const;
+const completionActions = ["completed", "reactivated", "undone", "other"] as const;
 const signals = {
   feature_limit_reached: ["team_locked","labels","team_attachments","team_members","cloud_sync","custom_fields","import","export","import_export","calendar","email_digest","other"],
   purchase_failed: ["offer_unavailable","entitlement_not_active","auth_required","checkout_not_opened","checkout_error","other"],
@@ -35,12 +37,13 @@ const signals = {
   notification_permission_result: ["all"], notification_opened: ["all"],
   notification_schedule_missing: ["all"], notification_budget_exceeded: ["all"],
   scadenza_created: ["all"], scadenza_completed: ["all"], data_imported: ["all"],
+  deadline_completion_action: completionSources.flatMap(source => completionActions.map(action => `${source}:${action}`)),
   data_exported: ["all"], template_used: ["all"], team_created: ["all"],
   team_invite_completed: ["all"], calendar_feed_link_copied: ["all"],
   calendar_feed_webcal_opened: ["all"], email_digest_enabled: ["all"],
   email_reminder_test_sent: ["all"], api_key_generated: ["all"], next_template_suggestion: ["all"],
 } as const;
-const signalName = z.enum(["feature_limit_reached","purchase_failed","checkout_stage","notification_permission_result","notification_opened","notification_schedule_missing","notification_budget_exceeded","scadenza_created","scadenza_completed","data_imported","data_exported","template_used","team_created","team_invite_completed","calendar_feed_link_copied","calendar_feed_webcal_opened","email_digest_enabled","email_reminder_test_sent","api_key_generated","next_template_suggestion"]);
+const signalName = z.enum(Object.keys(signals) as [keyof typeof signals, ...(keyof typeof signals)[]]);
 
 const syncLimit = z.strictObject({
   platform, users_sheet: cohortSize, users_choose_pro: count, users_choose_video: count,
@@ -102,6 +105,30 @@ export const productSnapshotSchema = z.strictObject({
     unique(r.cohorts.activation_d90??[],x=>x.platform));
 
 export type ProductSnapshot = z.infer<typeof productSnapshotSchema>;
+
+/** Missing/suppressed action rows are unknown, never zero. Counts are events,
+ * not distinct people or matched completion/undo pairs. */
+export function completionSourceSummary(snapshot: ProductSnapshot) {
+  const rows = new Map<string, {
+    platform: "ANDROID" | "IOS"; source: string;
+    completed: number | null; reactivated: number | null; undone: number | null;
+  }>();
+  for (const signal of snapshot.cohorts.product_signals) {
+    if (signal.event_name !== "deadline_completion_action") continue;
+    const [source, action] = signal.segment.split(":");
+    if (action === "other") continue;
+    const key = signal.platform + ":" + source;
+    const row = rows.get(key) ?? {
+      platform: signal.platform, source, completed: null, reactivated: null, undone: null,
+    };
+    row[action as "completed" | "reactivated" | "undone"] = signal.events;
+    rows.set(key, row);
+  }
+  return [...rows.values()].sort((a, b) =>
+    a.platform.localeCompare(b.platform) || a.source.localeCompare(b.source)
+  ).map(row => ({ ...row, undoRatio: row.completed !== null && row.undone !== null
+    ? fraction(row.undone, row.completed) : null }));
+}
 export const productSnapshotDateSchema = day;
 export const productSlugSchema = slug;
 

@@ -233,3 +233,7 @@ The client DashboardShell coordinates global settings, search and project organi
 ### Dialog layering and website artwork
 
 Dialog/sheet overlays and panels use explicit stacking in globals.css. No global header, mobile navigation uses a floating opener. Website favicon discovery reads declared icon links on the configured public site's homepage, with bounded same-site DNS-pinned requests and a local cache; no per-domain hardcoding. See [modal and website icon fixes](../guide/2026-11-25-modal-and-website-icon-fixes.md).
+
+### Product analytics import and completion attribution
+
+`lib/analytics/product-analytics.ts` validates the aggregate Scadenzario export with strict event/segment allowlists derived from one signal registry. Completion segments include all source/action combinations and the SQL `other` fallbacks. `completionSourceSummary` groups event counts by platform/source and retains null for absent or privacy-suppressed actions; it never adds the lifecycle event or distinct users across segments. The panel displays the aggregate undo/completed ratio with its limits. Charts requests use resolution ID `2`, explicit start/end dates and aggregate totals; the currency parser reads `yaxis_currency` before legacy `currency`. See [Product Analytics](../guide/product-analytics.md) for the local refresh/import commands and temporal semantics. Real snapshots and project reports stay in ignored `project/<slug>/`.

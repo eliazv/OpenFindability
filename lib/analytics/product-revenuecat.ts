@@ -37,7 +37,8 @@ export function revenueCatStoreSummary(raw:unknown) {
   const charts=block.charts as unknown[];
   const chart=(name:ChartName)=>charts.find((item:unknown)=>nested(item,"name")===name&&nested(item,"status")==="available");
   const metric=(name:ChartName,store:Store,key:string)=>nested(chart(name),"payload","summary","total",store,key);
-  const currencyValue=nested(chart("revenue"),"payload","currency");
+  const currencyValue=nested(chart("revenue"),"payload","yaxis_currency")
+    ?? nested(chart("revenue"),"payload","currency");
   const currency=typeof currencyValue==="string"&&/^[A-Z]{3}$/.test(currencyValue)?currencyValue:null;
   const rows:RevenueCatStoreSummary[]=stores.map(store=>({
     store,
@@ -58,7 +59,10 @@ export async function collectRevenueCatProductCharts(projectId:string, apiKey:st
   const names:ChartName[]=["trial_conversion_rate","actives_new","refund_rate","revenue"];
   const charts=await Promise.all(names.map(async (name):Promise<ChartResult>=>{
     try{
-      const query=new URLSearchParams({resolution:"month",segment:"store",start_date:startDate});
+      // Charts API uses resolution IDs (2 = month), not display names.
+      // Bound both ends explicitly; summary-only responses avoid storing the
+      // unnecessary series. Provider charts use UTC, independently of GA4.
+      const query=new URLSearchParams({resolution:"2",segment:"store",start_date:startDate,end_date:date,aggregate:"total"});
       const response=await fetcher("https://api.revenuecat.com/v2/projects/"+encodeURIComponent(projectId)+"/charts/"+name+"?"+query,{
         headers:{Accept:"application/json",Authorization:"Bearer "+apiKey},
         signal:AbortSignal.timeout(15000),
