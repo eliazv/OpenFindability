@@ -8,6 +8,9 @@ import {db} from "@/lib/db/client";
 import {seoChanges,seoEntity,seoGroups} from "@/lib/analytics/seo-comparison";
 import {advertisingBreakdown,asoMovers,releaseImpact} from "@/lib/analytics/growth-intelligence";
 import Link from "next/link";
+import {ProductAnalyticsPanel} from "@/components/analytics/product-analytics-panel";
+import {readProductSnapshots} from "@/lib/analytics/product-analytics-store";
+import {latestProductSnapshot} from "@/lib/analytics/product-analytics";
 import { notFound } from "next/navigation";
 import { readDashboardData, readGscExplorer, type DashboardScope, type GscDetailAggregate } from "@/lib/store";
 import { getLatestGscIndexInspections } from "@/lib/insights";
@@ -27,11 +30,17 @@ import {interventionOutcome} from "@/lib/analytics/interventions";
 import {SeoScatter} from "@/components/analytics/seo-scatter";
 import type { MetricSpec } from "@/lib/dashboard/read-model";
 
-const labels:Record<string,string>={acquisition:"Acquisizione",store:"Store",revenue:"Ricavi",health:"Salute",opportunities:"Opportunità",interventions:"Interventi",settings:"Integrazioni"};
+const labels:Record<string,string>={acquisition:"Acquisizione",store:"Store",product:"Prodotto",revenue:"Ricavi",health:"Salute",opportunities:"Opportunità",interventions:"Interventi",settings:"Integrazioni"};
 export default async function Section({params,searchParams}:{params:Promise<{slug:string;section:string}>;searchParams:Promise<Params>}){
  const [{slug,section},query]=await Promise.all([params,searchParams]);if(!Object.hasOwn(labels,section))notFound();
  const period=parseDashboardPeriod(section==="interventions"?{days:query.days}:query),requestedDays=period.days;
- const data=await readDashboardData(section as DashboardScope,slug,requestedDays,period.from&&period.end?{from:period.from,to:period.end}:undefined),p=data.projects.find(p=>p.slug===slug);if(!p||section==="store"&&p.type==="web")notFound();
+ const data=await readDashboardData(section==="product"?"revenue":section as DashboardScope,slug,requestedDays,period.from&&period.end?{from:period.from,to:period.end}:undefined),p=data.projects.find(p=>p.slug===slug);if(!p||(["store","product"].includes(section)&&p.type==="web"))notFound();
+ if(section==="product"){
+   const {snapshots,invalidFiles}=await readProductSnapshots(slug);
+   const selected=latestProductSnapshot(snapshots,typeof query.snapshot==="string"?query.snapshot:undefined);
+   const revenue=data.metricSnapshots.filter(r=>r.projectId===p.id&&r.source==="revenuecat").sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt))[0];
+   return <ProductAnalyticsPanel slug={slug} snapshots={snapshots} selected={selected} invalidFiles={invalidFiles} revenue={revenue}/>;
+ }
  const days=section==="interventions"?Math.min(requestedDays,90):requestedDays,id=p.id;
  const byProject=<T extends {projectId?:string}>(rows:T[])=>rows.filter(r=>r.projectId===id);
  const windowFor=<T extends {date:string}>(rows:T[]):Range=>dayRange(period.end??latestDay(rows)??new Date().toISOString().slice(0,10),days);
