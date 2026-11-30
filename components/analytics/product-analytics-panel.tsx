@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { fraction, productWindows, type ProductSnapshot } from "@/lib/analytics/product-analytics";
 import type { MetricSnapshot } from "@/lib/types";
+import type { revenueCatStoreSummary } from "@/lib/analytics/product-revenuecat";
 import type { ReactNode } from "react";
 
 const fmt=new Intl.NumberFormat("it-IT");
@@ -15,8 +16,8 @@ function GridTable({title,columns,rows,note}:{title:string;columns:string[];rows
     {rows.length?<div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b">{columns.map((column,i)=><th key={column} scope="col" className={"px-2 py-2 font-medium whitespace-nowrap "+(i?"text-right":"text-left")}>{column}</th>)}</tr></thead><tbody>{rows.map((row,i)=><tr key={i} className="border-b last:border-0">{row.map((v,j)=><td key={j} className={"px-2 py-2 tabular-nums "+(j?"text-right":"text-left")}>{v}</td>)}</tr>)}</tbody></table></div>:<p className="text-sm text-muted-foreground">Nessun dato pubblicabile (coorte assente o inferiore a 5 utenti).</p>}
   </CardContent></Card>;
 }
-function money(n:number|undefined,currency:string|undefined){
-  if(n===undefined||!Number.isFinite(n))return "—";
+function money(n:number|null|undefined,currency:string|null|undefined){
+  if(n==null||!Number.isFinite(n))return "—";
   if(!currency)return fmt.format(n)+" · valuta non nota";
   try{return new Intl.NumberFormat("it-IT",{style:"currency",currency}).format(n);}catch{return fmt.format(n)+" "+currency;}
 }
@@ -29,7 +30,7 @@ function RevenueSummary({revenue}:{revenue?:MetricSnapshot}){
 }
 const dimensionLabels:Record<string,string>={platform:"Piattaforma",app_version:"Versione",account_state:"Account",reminder_bucket:"Scadenze",quota_model:"Modello quota",quota_state:"Stato quota V2",active_cloud_bucket:"Cloud attive V2",source:"Origine",plan:"Piano"};
 
-export function ProductAnalyticsPanel({slug,snapshots,selected,invalidFiles,revenue}:{slug:string;snapshots:ProductSnapshot[];selected:ProductSnapshot|null;invalidFiles:number;revenue?:MetricSnapshot}){
+export function ProductAnalyticsPanel({slug,snapshots,selected,invalidFiles,revenue,storeSummary}:{slug:string;snapshots:ProductSnapshot[];selected:ProductSnapshot|null;invalidFiles:number;revenue?:MetricSnapshot;storeSummary:ReturnType<typeof revenueCatStoreSummary>}){
   const c=selected?.cohorts;
   const w=selected?productWindows(selected):null;
   const stale=selected?(Date.now()-Date.parse(selected.snapshotDate+"T00:00:00Z"))/86400000>10:false;
@@ -37,6 +38,7 @@ export function ProductAnalyticsPanel({slug,snapshots,selected,invalidFiles,reve
   const breakdown=c?.checkout.filter(r=>r.dimension!=="platform")??[];
   return <div className="space-y-4">
     <RevenueSummary revenue={revenue}/>
+    {storeSummary?<GridTable title="Conversione trial per store · RevenueCat" columns={["Store","Prove avviate","Prove concluse","Convertite","Tasso","Abbonamenti diretti","Rimborsi","Ricavi lordi"]} rows={storeSummary.rows.map(r=>[r.store,r.trialStarts??"—",r.completedTrials??"—",r.conversions??"—",r.conversions!==null&&r.completedTrials!==null&&r.conversions<=r.completedTrials?rate(r.conversions,r.completedTrials):"—",r.directSubscriptions??"—",r.refunds??"—",money(r.revenue,r.currency)])} note={"Dal "+storeSummary.startDate+" allo snapshot "+storeSummary.snapshotDate+" · totali provider, non sommare tra snapshot. "+storeSummary.unavailable+" report non disponibili; — significa mancante."}/>:<p className="text-xs text-muted-foreground">Breakdown trial/paid per store non disponibile: sincronizza RevenueCat con permesso charts_metrics:charts:read.</p>}
     <div className="flex flex-wrap justify-between items-end gap-3">
       <div><h2 className="text-lg font-semibold">Utilizzo e conversione</h2><p className="text-xs text-muted-foreground">GA4 nativo · utenti-piattaforma con consenso, non persone uniche tra dispositivi.</p></div>
       {snapshots.length>0&&<form method="get" className="flex items-center gap-2"><label className="text-sm" htmlFor="snapshot">Snapshot</label><select className="rounded border bg-background px-2 py-1.5 text-sm" name="snapshot" id="snapshot" defaultValue={selected?.snapshotDate??snapshots[0].snapshotDate}>{snapshots.map(s=><option key={s.snapshotDate}>{s.snapshotDate}</option>)}</select><button className="rounded border px-3 py-1.5 text-sm">Mostra</button></form>}
