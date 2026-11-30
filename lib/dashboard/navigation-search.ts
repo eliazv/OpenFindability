@@ -6,7 +6,7 @@ export const globalDestinations=[
  {name:"Strumenti",href:"/tools",kind:"tools",keywords:"cli comandi audit report export"},
 ] as const;
 export function projectSections(type:ProjectType):[string,string][]{
- return [["","Panoramica"],["acquisition","Acquisizione"],...(type==="web"?[]:[["store","Store"]] as [string,string][]),["revenue","Ricavi"],["health","Salute"],["opportunities","Opportunità"],["interventions","Interventi"],["settings","Integrazioni"]];
+ return [["","Panoramica"],["acquisition","Acquisizione"],...(type==="web"?[]:[["store","Store"],["product","Prodotto"]] as [string,string][]),["revenue","Ricavi"],["health","Salute"],["opportunities","Opportunità"],["interventions","Interventi"],["settings","Integrazioni"]];
 }
 export type Destination={name:string;href:string;group:"global"|"projects"|"sections";kind:string;slug?:string;hidden?:boolean;keywords?:string};
 const normalize=(value:string)=>value.normalize("NFKD").replace(/\p{M}/gu,"").toLocaleLowerCase("it").trim();
