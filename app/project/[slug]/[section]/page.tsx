@@ -11,6 +11,9 @@ import Link from "next/link";
 import {ProductAnalyticsPanel} from "@/components/analytics/product-analytics-panel";
 import {readProductSnapshots} from "@/lib/analytics/product-analytics-store";
 import {latestProductSnapshot} from "@/lib/analytics/product-analytics";
+import {revenueCatStoreSummary} from "@/lib/analytics/product-revenuecat";
+import {metricSnapshots} from "@/lib/db/schema";
+import {eq} from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { readDashboardData, readGscExplorer, type DashboardScope, type GscDetailAggregate } from "@/lib/store";
 import { getLatestGscIndexInspections } from "@/lib/insights";
@@ -39,7 +42,9 @@ export default async function Section({params,searchParams}:{params:Promise<{slu
    const {snapshots,invalidFiles}=await readProductSnapshots(slug);
    const selected=latestProductSnapshot(snapshots,typeof query.snapshot==="string"?query.snapshot:undefined);
    const revenue=data.metricSnapshots.filter(r=>r.projectId===p.id&&r.source==="revenuecat").sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt))[0];
-   return <ProductAnalyticsPanel slug={slug} snapshots={snapshots} selected={selected} invalidFiles={invalidFiles} revenue={revenue}/>;
+   const raw=revenue?db.select({rawJson:metricSnapshots.rawJson}).from(metricSnapshots).where(eq(metricSnapshots.id,revenue.id)).get()?.rawJson:undefined;
+   const storeSummary=revenueCatStoreSummary(raw);
+   return <ProductAnalyticsPanel slug={slug} snapshots={snapshots} selected={selected} invalidFiles={invalidFiles} revenue={revenue} storeSummary={storeSummary}/>;
  }
  const days=section==="interventions"?Math.min(requestedDays,90):requestedDays,id=p.id;
  const byProject=<T extends {projectId?:string}>(rows:T[])=>rows.filter(r=>r.projectId===id);
