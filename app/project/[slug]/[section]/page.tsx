@@ -5,6 +5,9 @@ import {reviewThemes,conversionSignals} from "@/lib/analytics/growth-diagnostics
 import {RefreshProjectIcon} from "@/components/analytics/refresh-project-icon";
 import {runDetails} from "@/lib/dashboard/run-display";
 import {db} from "@/lib/db/client";
+import {FinancePanel} from "@/components/analytics/finance-panel";
+import {readFinance} from "@/lib/finance/store";
+import {projectFinance,previousMonth,monthSchema} from "@/lib/finance/model";
 import {seoChanges,seoEntity,seoGroups} from "@/lib/analytics/seo-comparison";
 import {advertisingBreakdown,asoMovers,releaseImpact} from "@/lib/analytics/growth-intelligence";
 import Link from "next/link";
@@ -119,7 +122,8 @@ export default async function Section({params,searchParams}:{params:Promise<{slu
   </>;
  }else if(section==="revenue"){
   const mediation=within(byProject(data.admobMediationMetrics)).sort((a,b)=>b.date.localeCompare(a.date));
-  content=<>{charts([METRICS.ads,METRICS.adsense,METRICS.mrr,METRICS.rollingRevenue,METRICS.subscribers,METRICS.trials,METRICS.customers])}
+  const month=monthSchema.safeParse(query.month).success?String(query.month):previousMonth();
+  content=<><form className="flex flex-wrap items-end gap-3"><label className="grid gap-1 text-sm">Mese dei guadagni<input type="month" name="month" defaultValue={month} className="rounded-md border bg-background px-3 py-2"/></label><button className="rounded-md border px-3 py-2 text-sm">Mostra mese</button><a className="px-3 py-2 text-sm underline" href={"/api/projects/"+slug+"/finance?month="+month+"&format=md"}>Esporta guadagni</a></form><FinancePanel key={month} model={projectFinance(data,p,readFinance(db),month)} detail/>{charts([METRICS.ads,METRICS.adsense,METRICS.mrr,METRICS.rollingRevenue,METRICS.subscribers,METRICS.trials,METRICS.customers])}
   <CalendarRevenue data={data}/>
   {mediation.length>0&&table("Ricavi per formato",["Formato","Valuta","Ricavi","Impression","eCPM","Match rate %"],advertisingBreakdown(mediation).map(r=>({id:r.currency+":"+r.name,cells:[r.name,r.currency,r.revenue,r.impressions,r.ecpm,r.matchRate]})),"formats")}
   {mediation.length>0&&table("Rendimento per fonte",["Fonte","Valuta","Ricavi","Impression","eCPM","Match rate %"],advertisingBreakdown(mediation,"source").map(r=>({id:r.currency+":"+r.name,cells:[r.name,r.currency,r.revenue,r.impressions,r.ecpm,r.matchRate]})),"ad-performance")}

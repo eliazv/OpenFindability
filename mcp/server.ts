@@ -21,6 +21,8 @@ import { syncPlayConsoleProject } from "@/lib/connectors/play-console";
 import { buildOpportunities } from "@/lib/insights";
 import { aggregateDailyQueryRows, aggregateDailyPageRows } from "@/lib/gsc-detail";
 import { createId } from "@/lib/id";
+import {readFinance} from "@/lib/finance/store";
+import {projectFinance,previousMonth,monthSchema} from "@/lib/finance/model";
 import { getGrowthSnapshot } from "@/lib/analytics/growth-snapshot";
 import { seoGeoSnapshot } from "@/lib/analytics/seo-geo";
 import { growthEvidenceSnapshot } from "@/lib/analytics/growth-evidence";
@@ -91,6 +93,13 @@ const server = new McpServer({
   name: "openfindability",
   version: "0.1.0",
 });
+
+server.tool("get_project_finance", "Read monthly project earnings, operating costs, allocated Italian tax estimates and registered payouts. Missing data is null; payouts and rolling revenue must not be added to monthly earnings.",
+ {slug:z.string(),month:monthSchema.optional()},async({slug,month})=>{
+  const p=findProject(await readProjects(),slug);if(!p)return {content:[{type:"text",text:"Project not found."}],isError:true};
+  const data=readDashboardDataWith(mcpDb,"revenue",p.slug);
+  return {content:[{type:"text",text:JSON.stringify(projectFinance(data,p,readFinance(mcpDb),month??previousMonth()))}]};
+ });
 
 server.tool("get_seo_geo_snapshot", "Read stored Bing SEO, Cloudflare crawler and Clarity UX observations with coverage. Crawler requests are not citations; Clarity windows overlap.",
   { slug: z.string(), limit: z.number().int().min(1).max(500).default(100) },

@@ -364,6 +364,7 @@ export type Opportunity = {
 
 export type ConnectorSource =
   | SourceType
+  | "finance"
   | "motherduck"
   | "gsc_index"
   | "asc_metadata"

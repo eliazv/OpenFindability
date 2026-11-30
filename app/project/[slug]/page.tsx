@@ -1,4 +1,7 @@
 import {db} from "@/lib/db/client";
+import {FinancePanel} from "@/components/analytics/finance-panel";
+import {readFinance} from "@/lib/finance/store";
+import {projectFinance,previousMonth,monthSchema} from "@/lib/finance/model";
 import {readPreferences,orderModels,goalProgress} from "@/lib/dashboard/preferences";
 import {formatMetric} from "@/lib/dashboard/metrics";
 import Link from "next/link";
@@ -18,7 +21,7 @@ export default async function ProjectPage({params,searchParams}:{params:Promise<
  const issues=sourceRows(data,p).filter(needsAttention);
  const link=(section:string)=>"/project/"+slug+"/"+section+"?"+new URLSearchParams({days:String(period.from?28:days),...(period.from?{from:period.from,to:period.end!}:{}),compare:period.comparison}).toString();
  return <div className="space-y-4">
-
+ <FinancePanel model={projectFinance(data,p,readFinance(db),monthSchema.safeParse(query.month).success?String(query.month):previousMonth())}/>
  <MetricPanel models={cards} params={query} annotations={(data.projectInterventions??[]).filter(r=>r.projectId===p.id).map(r=>({date:r.date,title:r.title}))}/>
  {goal&&<Card className="gap-2 py-3"><CardHeader><CardTitle className="text-base">Obiettivo · {goal.label}</CardTitle></CardHeader><CardContent><div className="flex items-center justify-between gap-2"><span className="text-xl font-semibold">{formatMetric(goal.value,goal.unit,goal.currency)} / {formatMetric(goal.target,goal.unit,goal.currency)}</span><span className="text-xs text-muted-foreground">{goal.kind==="snapshot"?"Ultima misura":"Ultimi 28 giorni"}</span></div>{goal.value!==null&&<progress max={goal.target} value={Math.max(0,Math.min(goal.target,goal.value))} className="w-full accent-primary h-2" aria-label="Avanzamento obiettivo"/>}</CardContent></Card>}
  <div className="grid gap-3 lg:grid-cols-2">

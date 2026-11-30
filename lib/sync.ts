@@ -18,6 +18,9 @@ import { syncAscAnalyticsProject } from "@/lib/connectors/appstoreconnect-analyt
 import {refreshProjectArtwork} from "@/lib/dashboard/project-artwork";
 import {db} from "@/lib/db/client";
 import {readProjects} from "@/lib/store";
+import {collectMonthlyRevenue} from "@/lib/finance/revenuecat";
+import {previousMonth} from "@/lib/finance/model";
+import {saveFinance} from "@/lib/finance/store";
 import * as persist from "@/lib/sync-store";
 import {selectSyncProjects} from "@/lib/sync-project-selection";
 import {cliErrorMessage} from "@/lib/cli-error";
@@ -38,7 +41,13 @@ async function fetchSource(p:Project,source:SourceType,days:number):Promise<{res
  case "umami":{const s=await syncUmamiProject(p,start,yesterday);return {result:s.result,apply:()=>persist.putMetricSnapshots(db,s.snapshots)};}
  case "aso":{const s=await syncAsoProject(p);return {result:s.result,apply:()=>persist.putAso(db,p,s.keywords)};}
  case "play_console":{const s=await syncPlayConsoleProject(p,start);return {result:s.result,apply:()=>{persist.putAppReviews(db,s.reviews.map(({text,...r})=>({...r,reviewText:text})));persist.putMetricSnapshots(db,s.snapshots);}};}
- case "revenuecat":{const s=await syncRevenueCatProject(p,daysAgo(0));return {result:s.result,apply:()=>persist.putMetricSnapshots(db,s.snapshots)};}
+ case "revenuecat":{
+  const s=await syncRevenueCatProject(p,daysAgo(0));
+  let monthly:Awaited<ReturnType<typeof collectMonthlyRevenue>>|undefined;
+  let result=s.result;
+  if(s.result.status==="success")try{monthly=await collectMonthlyRevenue(p,previousMonth(),daysAgo(1));}catch{result={...s.result,status:"partial",message:s.result.message+" Monthly proceeds unavailable; retry from Guadagni."};}
+  return {result,apply:()=>{persist.putMetricSnapshots(db,s.snapshots);if(monthly)saveFinance(db,"revenue",monthly.row,monthly.rawJson);}};
+ }
  case "admob":{const s=await syncAdmobProject(p,start,yesterday);return {result:s.result,apply:()=>{persist.putMetricSnapshots(db,s.snapshots);persist.putMediation(db,s.mediationMetrics);}};}
  case "adsense":{const s=await syncAdsenseProject(p,start,yesterday);return {result:s.result,apply:()=>persist.putMetricSnapshots(db,s.snapshots)};}
  case "play_vitals":{const s=await syncPlayVitalsProject(p,start,daysAgo(5));return {result:s.result,apply:()=>persist.putPlayVitalsMetrics(db,s.metrics)};}

@@ -65,7 +65,9 @@ pnpm run test:seo-geo
 pnpm run sync:admob:backfill | sync:adsense:backfill | sync:play-stats:backfill | sync:asc-analytics:backfill
 
 # Reports and exports
-pnpm run report -- <slug> <gsc|aso|monetization|growth|asc|index|all>
+pnpm run report -- <slug> <gsc|aso|monetization|finance|growth|asc|index|all>
+pnpm run finance                    # usage: import, sync (preview/apply), report
+pnpm run test:finance               # offline monthly earnings/fiscal tests
 pnpm run growth:summary
 pnpm run store:status
 pnpm run sheet:export -- --days 90 [--apply]

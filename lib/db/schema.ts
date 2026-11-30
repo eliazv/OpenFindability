@@ -261,7 +261,7 @@ export const connectorRuns = sqliteTable(
         "ga4_landing", "pagespeed", "crux",
         "bing_webmaster", "cloudflare_ai", "clarity", "motherduck",
         "gsc",
-        "gsc_index",
+        "gsc_index", "finance",
         "ga4",
         "umami",
         "play_console",
@@ -601,7 +601,19 @@ export const projectDashboardPreferences = sqliteTable("project_dashboard_prefer
  goalCurrency:text("goal_currency"),
  updatedAt:text("updated_at").notNull(),
 });
+// Independent of project FK: legacy snapshot writes can replace project rows.
+export const financeRecords = sqliteTable("finance_records", {
+  key: text("key").primaryKey(),
+  kind: text("kind").notNull(),
+  projectSlug: text("project_slug"),
+  month: text("month"),
+  payload: text("payload", { mode: "json" }).$type<unknown>().notNull(),
+  rawJson: text("raw_json", { mode: "json" }).$type<unknown>().notNull(),
+  fetchedAt: text("fetched_at").notNull(),
+}, t => [index("finance_project_month").on(t.projectSlug, t.month)]);
+
 export const schema = {
+  financeRecords,
   projectDashboardPreferences,
   ga4LandingMetrics, webPerformanceMetrics, projectInterventions,
   seoGeoObservations,
