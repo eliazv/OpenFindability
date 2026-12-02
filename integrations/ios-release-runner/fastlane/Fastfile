@@ -332,6 +332,8 @@ platform :ios do
     UI.user_error!("Expected exactly one IPA") unless ipas.length == 1
     sh("python3", File.join(root, "verify_ipa.py"), ipas.first)
     FileUtils.mkdir_p(File.join(root, "output"))
+    sh("python3", File.join(root, "symbols.py"), "--source", source,
+      "--output", File.join(root, "output"), "--framework", app.fetch("framework"))
     FileUtils.cp(ipas.first, File.join(root, "output", "release.ipa"))
     receipt(root, "built")
     if ENV.fetch("MODE") == "testflight"

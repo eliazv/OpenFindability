@@ -100,5 +100,7 @@ workflows:
       - *build_signed
     artifacts:
       - integrations/ios-release-runner/output/release.ipa
+      - integrations/ios-release-runner/output/release.dSYM.zip
+      - integrations/ios-release-runner/output/symbols.json
       - integrations/ios-release-runner/output/release.json
       - integrations/ios-release-runner/output/Podfile.lock

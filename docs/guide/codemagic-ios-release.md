@@ -73,7 +73,8 @@ npx tsx scripts/release.ts ios-upload --path C:\percorso\app --build-id <id> --a
 ## Cosa significano i risultati
 
 - `dispatch_accepted` + `buildId`: Codemagic ha accettato il job, niente di più. Dopo un timeout **non ripetere** il comando senza controllare Codemagic: il job potrebbe esistere già.
-- Artefatti: `unsigned-app.zip` oppure `release.ipa`, più `release.json` con SHA, versione, build e correlation ID.
+- Artefatti: `unsigned-app.zip` oppure `release.ipa`, più `release.json` con SHA, versione, build e correlation ID. Ogni nuova build firmata conserva anche `release.dSYM.zip` e `symbols.json`: scaricali e conservali per tutta la vita della versione.
+- Prima di esportare l'IPA scaricabile o caricarlo su TestFlight, il runner verifica che i dSYM corrispondano agli UUID dell'app, delle estensioni e, per Flutter, di `App.framework`. Se l'app usa Crashlytics, trova `upload-symbols` in CocoaPods o SwiftPM e ne attende il completamento. Simboli assenti, configurazione Firebase errata, script assente o upload fallito fermano il rilascio. Lo ZIP rimane disponibile se fallisce il caricamento: si può caricare manualmente nella scheda dSYM di Crashlytics. Una build unsigned è una compilazione di controllo e non produce un archivio di distribuzione.
 - Un'app è su TestFlight solo quando la build esatta risulta `VALID` su App Store Connect. Prima di una release pubblica restano metadata, compliance, scelta della build e richiesta di revisione.
 - In `connectorRuns` il tentativo risulta `partial` con `state=dispatching`; solo `dispatch_accepted` conta come successo.
 
