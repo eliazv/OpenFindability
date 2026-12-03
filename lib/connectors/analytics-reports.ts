@@ -38,6 +38,11 @@ export function gaBody(i:GaInput){
  const f=i.filters??[];if(f.length>5||f.some(x=>!GA_DIM.includes(x.dimension as typeof GA_DIM[number])||!x.value||x.value.length>500||!["EXACT","CONTAINS"].includes(x.matchType??"EXACT")))throw new ReportError("invalid_filter","Invalid GA4 filter.");
  return {dateRanges:[{startDate:i.startDate,endDate:i.endDate}],dimensions:i.dimensions.map(name=>({name})),metrics:i.metrics.map(name=>({name})),...(f.length?{dimensionFilter:{andGroup:{expressions:f.map(x=>({filter:{fieldName:x.dimension,stringFilter:{matchType:x.matchType??"EXACT",value:x.value,caseSensitive:true}}}))}}}:{}),...(i.dimensions.length?{orderBys:i.dimensions.map(dimensionName=>({dimension:{dimensionName}}))}:{}),limit:i.limit,offset:i.offset,returnPropertyQuota:true};
 }
+export function funnelBody(i:{startDate:string;endDate:string;steps:{name:string;eventName:string}[];open:boolean;breakdown?:"deviceCategory"|"platform"|"country"}){
+ checkPeriod(i.startDate,i.endDate,90);
+ if(i.steps.length<2||i.steps.length>8||new Set(i.steps.map(x=>x.name)).size!==i.steps.length||i.steps.some(x=>!x.name.trim()||x.name.length>80||!/^[_A-Za-z][A-Za-z0-9_]{0,39}$/.test(x.eventName)))throw new ReportError("invalid_funnel","Use 2–8 distinctly named event steps, with valid GA4 event names.");
+ return {dateRanges:[{startDate:i.startDate,endDate:i.endDate}],funnel:{isOpenFunnel:i.open,steps:i.steps.map(x=>({name:x.name,filterExpression:{funnelEventFilter:{eventName:x.eventName}}}))},...(i.breakdown?{funnelBreakdown:{breakdownDimension:{name:i.breakdown},limit:"10"}}:{}),limit:"1000",returnPropertyQuota:true};
+}
 export function createGaReports(request:typeof fetch=fetch,tokenProvider=ga4AccessToken){
  let cache:{until:number;rows:Property[]}|undefined;
  async function call<T>(url:string,body?:object):Promise<T>{
@@ -63,6 +68,16 @@ export function createGaReports(request:typeof fetch=fetch,tokenProvider=ga4Acce
  async function authorize(value:string){const id=propertyId(value);if(!(await list()).some(x=>x.propertyId===id))throw new ReportError("forbidden_property","Property not visible to configured Google principal.");return id;}
  const base=(id:string)=>"https://analyticsdata.googleapis.com/v1beta/properties/"+id;
  return {list,
+ async compatibility(value:string,dimensions:string[],metrics:string[]){
+  fields(dimensions,GA_DIM,0,4);fields(metrics,GA_MET,1,8);
+  const id=await authorize(value);
+  return {propertyId:id,mode:"live",compatibility:await call<unknown>(base(id)+":checkCompatibility",{dimensions:dimensions.map(name=>({name})),metrics:metrics.map(name=>({name}))})};
+ },
+ async funnel(value:string,input:Parameters<typeof funnelBody>[0]){
+  const body=funnelBody(input),id=await authorize(value);
+  const data=await call<{funnelTable?:unknown;funnelVisualization?:unknown;propertyQuota?:unknown}>("https://analyticsdata.googleapis.com/v1alpha/properties/"+id+":runFunnelReport",body);
+  return {source:"ga4",propertyId:id,mode:"live",fetchedAt:new Date().toISOString(),period:{startDate:input.startDate,endDate:input.endDate},funnelTable:data.funnelTable,funnelVisualization:data.funnelVisualization,quota:data.propertyQuota,warnings:["Experimental Google v1alpha method; sampling metadata may be present. These are aggregate sequential user journeys, not ratios of unrelated event counts."]};
+ },
  async report(i:GaInput){const body=gaBody(i),id=await authorize(i.propertyId),r=await call<GaResponse>(base(id)+":runReport",body);const rows=r.rows??[],count=r.rowCount??rows.length;return {source:"ga4",mode:"live",propertyId:id,fetchedAt:new Date().toISOString(),period:{startDate:i.startDate,endDate:i.endDate},dimensions:i.dimensions,metrics:i.metrics,rows,dimensionHeaders:r.dimensionHeaders,metricHeaders:r.metricHeaders,metadata:r.metadata,quota:r.propertyQuota,pagination:{rowCount:count,offset:i.offset,nextOffset:rows.length&&i.offset+rows.length<count&&i.offset+rows.length<=100000?i.offset+rows.length:null},warnings:["Provider metric values are strings. GA4 users are not additive across days or dimensions. Check metadata for thresholding and data loss."]};},
  async metadata(value:string){const id=await authorize(value);const r=await call<{dimensions?:{apiName?:string}[];metrics?:{apiName?:string}[]}>(base(id)+"/metadata");return {propertyId:id,dimensions:r.dimensions?.filter(x=>GA_DIM.includes(x.apiName as typeof GA_DIM[number])),metrics:r.metrics?.filter(x=>GA_MET.includes(x.apiName as typeof GA_MET[number]))};},
  async realtime(value:string,dimensions:string[],metrics:string[],limit:number){fields(dimensions,RT_DIM,0,4);fields(metrics,RT_MET,1,4);checkPage(limit,0);const id=await authorize(value);const r=await call<GaResponse>(base(id)+":runRealtimeReport",{dimensions:dimensions.map(name=>({name})),metrics:metrics.map(name=>({name})),limit,returnPropertyQuota:true});return {source:"ga4",mode:"live",propertyId:id,fetchedAt:new Date().toISOString(),dimensions,metrics,rows:r.rows??[],rowCount:r.rowCount,quota:r.propertyQuota,warnings:["Realtime estimates; standard properties usually cover the last 30 minutes."]};}
