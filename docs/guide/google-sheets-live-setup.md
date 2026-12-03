@@ -69,3 +69,7 @@ Link: https://developers.google.com/apps-script/reference/script/script-app#geto
 ## GA4: landing page e acquisizione
 
 Dopo il sync GA4 standard, esegui `pnpm run sync:ga4-landing` per i progetti web configurati. L'export privato `pnpm run sheet:export -- --days 90 --apply` include anche OF_Ga4Landing (top 100 hostname/landing per progetto) e OF_Ga4Channels (top 50 canale/source-medium). La finestra è al massimo 28 giorni fino all'ultima data disponibile; OF_Ga4Coverage espone righe sorgente, giorni osservati, gruppi totali/esportati, qualità e data del fetch. Session key event rate ponderato per sessioni, non media semplice; non ricavare utenti unici dalla somma degli utenti giornalieri. Nessun dato grezzo o nuovo trigger automatico. I report di eventi e funnel restano disponibili live nel MCP.
+
+### GA4 anche con PC spento
+
+Disponibile lo script autonomo opzionale [google-sheets-ga4](../../integrations/google-sheets-ga4/README.md). Usa il proprio progetto Apps Script, lo stesso foglio privato (o uno separato), scope analytics.readonly e tabelle GA4_* senza interferire con GSC o OF_*. Discovery e trigger si attivano manualmente. Aggiorna totali giornalieri a 90 giorni, overview aggregata a 28 giorni, eventi, canali e landing top, con stato e copertura espliciti.
