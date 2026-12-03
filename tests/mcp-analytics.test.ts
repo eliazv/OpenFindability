@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkPeriod,propertyId,withinProperty,gaBody,scBody,createGaReports,createScReports } from "../lib/connectors/analytics-reports";
+import { checkPeriod,propertyId,withinProperty,gaBody,scBody,createGaReports,createScReports,funnelBody } from "../lib/connectors/analytics-reports";
 import type { createGscClient } from "../lib/connectors/gsc";
 const period={startDate:"2026-01-01",endDate:"2026-01-28"};
 test("strict dates, property IDs and URL boundaries",()=>{
@@ -39,4 +39,11 @@ test("GSC discovery guard and position omitted for Discover",async()=>{
  const gsc=createScReports(async()=>mock as unknown as Awaited<ReturnType<typeof createGscClient>>);
  const i={siteUrl:"sc-domain:example.com",...period,dimensions:[],type:"discover" as const,dataState:"final" as const,limit:1,offset:0};
  assert.equal((await gsc.report(i)).rows[0].position,null);await assert.rejects(gsc.report({...i,siteUrl:"sc-domain:other.com"}));assert.equal(calls,1);
+});
+
+test("GA4 funnel uses sequential event filters, not unrelated event totals",()=>{
+ const input={...period,steps:[{name:"Open",eventName:"session_start"},{name:"Purchase",eventName:"purchase"}],open:false};
+ assert.equal(funnelBody(input).funnel.steps[1].filterExpression.funnelEventFilter.eventName,"purchase");
+ assert.throws(()=>funnelBody({...input,steps:[input.steps[0]]}));
+ assert.throws(()=>funnelBody({...input,steps:[input.steps[0],{name:"Bad",eventName:"invalid name"}]}));
 });
