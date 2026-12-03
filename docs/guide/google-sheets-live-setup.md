@@ -65,3 +65,7 @@ pnpm run build
 Questa documentazione descrive i passaggi da compiere **sull'account Google autorizzato**. Il commit del codice NON crea un trigger in Google e non prova che la quota e la visibilità della proprietà GSC siano corrette.
 
 Link: https://developers.google.com/apps-script/reference/script/script-app#getoauthtoken ; https://developers.google.com/webmaster-tools/v1/searchanalytics/query ; https://developers.google.com/analytics/devguides/reporting/data/v1/basics
+
+## GA4: landing page e acquisizione
+
+Dopo il sync GA4 standard, esegui `pnpm run sync:ga4-landing` per i progetti web configurati. L'export privato `pnpm run sheet:export -- --days 90 --apply` include anche OF_Ga4Landing (top 100 hostname/landing per progetto) e OF_Ga4Channels (top 50 canale/source-medium). La finestra è al massimo 28 giorni fino all'ultima data disponibile; OF_Ga4Coverage espone righe sorgente, giorni osservati, gruppi totali/esportati, qualità e data del fetch. Session key event rate ponderato per sessioni, non media semplice; non ricavare utenti unici dalla somma degli utenti giornalieri. Nessun dato grezzo o nuovo trigger automatico. I report di eventi e funnel restano disponibili live nel MCP.
