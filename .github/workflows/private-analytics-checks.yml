@@ -1,0 +1,38 @@
+name: Private analytics MCP checks
+on:
+  pull_request:
+    paths:
+      - 'mcp/**'
+      - 'lib/connectors/**'
+      - 'lib/integrations/sheets-export.ts'
+      - 'tests/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/private-analytics-checks.yml'
+  push:
+    branches:
+      - 'feat/private-analytics-mcp-*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm run test:mcp
+      - run: pnpm run test:gsc
+      - run: pnpm run test:integrations
+      - run: pnpm run test:reliability
+      - run: pnpm run test:dashboard-analytics
+      - run: pnpm run audit:secrets
