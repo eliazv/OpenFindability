@@ -33,6 +33,10 @@ test("private Sheet export excludes raw data, avoids duplicate AdMob totals and 
       { id: "i2", siteUrl: "sc-domain:x", url: "https://x/a", inspectionDate: "2026-10-01", inspectedAt: "2026-10-01T10:00:00Z", discoveredFrom: [], issueCode: "indexed", severity: "none" },
       { id: "i3", siteUrl: "sc-domain:x", url: "https://x/b", inspectionDate: "2026-10-01", inspectedAt: "2026-10-01T10:00:00Z", discoveredFrom: [], issueCode: "crawled_not_indexed", severity: "medium" },
     ],
+    ga4LandingMetrics: [
+      {id:"l1",projectId:"p",date:"2026-10-09",hostname:"example.com",landingPage:"/home",channel:"Organic Search",sourceMedium:"google / organic",device:"mobile",sessions:10,engagedSessions:8,keyEvents:2,sessionKeyEventRate:0.2,timeZone:"Europe/Rome",quality:"standard",rawJson:{secret:"private"},fetchedAt:"2026-10-10"},
+      {id:"l2",projectId:"p",date:"2026-10-10",hostname:"example.com",landingPage:"/home",channel:"Organic Search",sourceMedium:"google / organic",device:"desktop",sessions:30,engagedSessions:20,keyEvents:3,sessionKeyEventRate:0.1,timeZone:"Europe/Rome",quality:"thresholded",rawJson:{secret:"private"},fetchedAt:"2026-10-11"},
+    ],
     admobMediationMetrics: [],
     ascMetadataSnapshots: [], ascExperiments: [], ascExperimentTreatments: [], playVitalsMetrics: [],
     playInstallStats: [], ascAnalyticsMetrics: [],
@@ -44,6 +48,9 @@ test("private Sheet export excludes raw data, avoids duplicate AdMob totals and 
   assert.equal(JSON.stringify(projection).includes("customer_private"), false);
   assert.equal(JSON.stringify(projection).includes("secret"), false);
   assert.equal(projection.OF_Projects.length, 1);
+  assert.deepEqual(projection.OF_Ga4Landing[0].slice(2,9),["example.com","/home",40,28,5,0.125,2]);
+  assert.deepEqual(projection.OF_Ga4Channels[0].slice(2,9),["Organic Search","google / organic",40,28,5,0.125,2]);
+  assert.equal(projection.OF_Ga4Coverage[0][11],"standard,thresholded");
   // Only the newest breakdown range, and only the latest inspection of each URL.
   assert.deepEqual(projection.OF_GscBreakdowns.map((row) => row[9]), ["2026-10-09"]);
   assert.deepEqual(projection.OF_GscIndexIssues.map((row) => [row[2], row[3]]), [["https://x/b", "crawled_not_indexed"]]);
