@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'mcp/**'
+      - 'integrations/google-sheets-ga4/**'
+      - 'scripts/audit-public-repo.mjs'
       - 'lib/connectors/**'
       - 'lib/integrations/sheets-export.ts'
       - 'tests/**'
@@ -13,6 +15,9 @@ on:
     branches:
       - 'feat/private-analytics-mcp-*'
   workflow_dispatch:
+concurrency:
+  group: private-analytics-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -36,3 +41,4 @@ jobs:
       - run: pnpm run test:reliability
       - run: pnpm run test:dashboard-analytics
       - run: pnpm run audit:secrets
+      - run: pnpm build
