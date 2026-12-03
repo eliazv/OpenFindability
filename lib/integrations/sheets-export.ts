@@ -7,6 +7,9 @@ import type { AppData } from "@/lib/types";
 export const OF_SHEET_HEADERS = {
   OF_Projects: ["project_id", "slug", "name", "type", "website", "play_package", "app_store_id", "ga4_property", "updated_at"],
   OF_DailyMetrics: ["project_id", "slug", "source", "date", "visitors", "sessions", "pageviews", "key_events", "clicks", "impressions", "revenue", "currency", "grain"],
+  OF_Ga4Landing: ["project_id","slug","hostname","landing_page","sessions","engaged_sessions","key_events","session_key_event_rate","observed_days","window_start","window_end","quality","fetched_at"],
+  OF_Ga4Channels: ["project_id","slug","channel","source_medium","sessions","engaged_sessions","key_events","session_key_event_rate","observed_days","window_start","window_end","quality","fetched_at"],
+  OF_Ga4Coverage: ["project_id","slug","property_id","window_start","window_end","observed_days","source_rows","landing_groups","landing_exported","channel_groups","channel_exported","quality","fetched_at"],
   OF_Revenue: ["project_id", "slug", "source", "date", "metric", "value", "currency", "grain"],
   OF_AppMetrics: ["project_id", "slug", "platform", "date", "metric", "value", "grain"],
   OF_Opportunities: ["project_id", "slug", "type", "severity", "score", "status", "title", "description", "query", "page", "clicks", "impressions", "ctr", "avg_position", "detected_at"],
@@ -28,7 +31,7 @@ const GSC_TOP_QUERIES_PER_PROJECT = 500;
 const GSC_TOP_PAGES_PER_PROJECT = 200;
 // Tabs ranked "best first" within each project: column index of the ranking value.
 const RANKED_TABS: Partial<Record<keyof typeof OF_SHEET_HEADERS, number>> = {
-  OF_Opportunities: 4, OF_GscQueries: 5, OF_GscPages: 4, OF_AsoKeywords: 7,
+  OF_Opportunities: 4, OF_GscQueries: 5, OF_GscPages: 4, OF_AsoKeywords: 7, OF_Ga4Landing: 4, OF_Ga4Channels: 4,
 };
 
 // Keeps only the rows sharing the newest version within each group.
@@ -75,7 +78,7 @@ export function buildSheetProjection(data: AppData, today = new Date(), days = 9
   const byId = new Map(data.projects.map((p) => [p.id, p]));
   const slug = (id: string) => byId.get(id)?.slug ?? "(deleted)";
   const out: ExportProjection = {
-    OF_Projects: [], OF_DailyMetrics: [], OF_Revenue: [], OF_AppMetrics: [], OF_Opportunities: [],
+    OF_Projects: [], OF_DailyMetrics: [], OF_Ga4Landing: [], OF_Ga4Channels: [], OF_Ga4Coverage: [], OF_Revenue: [], OF_AppMetrics: [], OF_Opportunities: [],
     OF_GscDaily: [], OF_GscQueries: [], OF_GscPages: [], OF_GscBreakdowns: [], OF_GscSitemaps: [],
     OF_GscIndexSummary: [], OF_GscIndexIssues: [], OF_AdmobBreakdown: [], OF_AsoKeywords: [],
     OF_StoreCopy: [], OF_SyncStatus: [],
@@ -100,9 +103,9 @@ export function buildSheetProjection(data: AppData, today = new Date(), days = 9
       out.OF_DailyMetrics.push([
         r.projectId, slug(r.projectId), r.source, r.date,
         r.visitors ?? null,
-        r.source === "ga4" ? (r.rawJson as { sessions?: number } | undefined)?.sessions ?? null : null,
+        r.source === "ga4" ? r.sessions ?? (r.rawJson as { sessions?: number } | undefined)?.sessions ?? null : null,
         r.pageviews ?? null,
-        r.source === "ga4" ? (r.rawJson as { keyEvents?: number } | undefined)?.keyEvents ?? null : null,
+        r.source === "ga4" ? r.keyEvents ?? (r.rawJson as { keyEvents?: number } | undefined)?.keyEvents ?? null : null,
         r.clicks ?? null, r.impressions ?? null, r.revenue ?? null, r.currency ?? "", "daily",
       ]);
     }
@@ -117,6 +120,44 @@ export function buildSheetProjection(data: AppData, today = new Date(), days = 9
         }
       }
     }
+  }
+
+  // GA4 landing observations are already host-scoped by the connector. Roll up
+  // disjoint daily dimensions, preserving quality and observed-day coverage.
+  // Never sum daily active users; only additive session/event counts are used.
+  const ga4Rows = new Map<string, NonNullable<AppData["ga4LandingMetrics"]>>();
+  for (const r of data.ga4LandingMetrics ?? []) {
+    if (!byId.has(r.projectId)) continue;
+    const items = ga4Rows.get(r.projectId) ?? [];
+    items.push(r); ga4Rows.set(r.projectId,items);
+  }
+  for (const [id,all] of ga4Rows) {
+    const end = all.map(r=>r.date).filter(d=>d<=today.toISOString().slice(0,10)).sort().at(-1);
+    if (!end || !dateWithin(end,days,today)) continue;
+    const start = new Date(Date.parse(end)-(Math.min(days,28)-1)*86400000).toISOString().slice(0,10);
+    const rows = all.filter(r=>r.date>=start&&r.date<=end);
+    type Group={keys:string[];sessions:number;engaged:number;events:number;weightedRate:number;days:Set<string>;quality:Set<string>;fetchedAt:string};
+    const quality = (values: Set<string>)=>[...values].sort().join(",") || "unknown";
+    const landing=new Map<string,Group>(),channels=new Map<string,Group>();
+    const update=(map:Map<string,Group>,keys:string[],r:typeof rows[number])=>{
+      const key=JSON.stringify(keys);
+      const group=map.get(key)??{keys,sessions:0,engaged:0,events:0,weightedRate:0,days:new Set<string>(),quality:new Set<string>(),fetchedAt:""};
+      group.sessions+=r.sessions;group.engaged+=r.engagedSessions;group.events+=r.keyEvents;
+      group.weightedRate+=r.sessionKeyEventRate*r.sessions;group.days.add(r.date);
+      group.quality.add(r.quality);if(r.fetchedAt>group.fetchedAt)group.fetchedAt=r.fetchedAt;
+      map.set(key,group);
+    };
+    for(const r of rows){update(landing,[r.hostname,r.landingPage],r);update(channels,[r.channel,r.sourceMedium],r);}
+    const project=byId.get(id)!;
+    // Keep exports small, deterministic, and explicit about truncation. For exact
+    // untruncated reports or unique users use the live GA4 MCP instead.
+    const write=(tab:"OF_Ga4Landing"|"OF_Ga4Channels",map:Map<string,Group>,cap:number)=>{
+      const groups=[...map.values()].sort((a,b)=>b.sessions-a.sessions||JSON.stringify(a.keys).localeCompare(JSON.stringify(b.keys))).slice(0,cap);
+      for(const g of groups)out[tab].push([id,project.slug,...g.keys,g.sessions,g.engaged,g.events,g.sessions?g.weightedRate/g.sessions:null,g.days.size,start,end,quality(g.quality),g.fetchedAt]);
+      return groups.length;
+    };
+    const landingExported=write("OF_Ga4Landing",landing,100),channelExported=write("OF_Ga4Channels",channels,50);
+    out.OF_Ga4Coverage.push([id,project.slug,project.ga4PropertyId??"",start,end,new Set(rows.map(r=>r.date)).size,rows.length,landing.size,landingExported,channels.size,channelExported,quality(new Set(rows.map(r=>r.quality))),rows.map(r=>r.fetchedAt).sort().at(-1)??""]);
   }
 
   // Mediation is complete app-ad revenue; network is only a fallback. Never
@@ -243,6 +284,7 @@ export function buildSheetProjection(data: AppData, today = new Date(), days = 9
     if (!latestDates.has(key) || date > latestDates.get(key)!) latestDates.set(key, date);
   };
   for (const r of data.metricSnapshots) setDate(r.projectId, r.source, r.date);
+  for (const r of data.ga4LandingMetrics ?? []) setDate(r.projectId, "ga4_landing", r.date);
   for (const r of data.playInstallStats) setDate(r.projectId, "play_stats", r.date);
   for (const r of data.playVitalsMetrics) setDate(r.projectId, "play_vitals", r.date);
   for (const r of data.ascAnalyticsMetrics) setDate(r.projectId, "asc_analytics", r.date);
