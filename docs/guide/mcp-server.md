@@ -158,3 +158,7 @@ I tool live interrogano i provider; i tool SQLite riflettono l’ultimo salvatag
 **Umami restituisce errore**
 - Controlla `UMAMI_API_KEY` e `UMAMI_BASE_URL` in `OpenFindability/.env`
 - Verifica che `umamiWebsiteId` del progetto sia corretto con `list_projects`
+
+## Estensione multi-property GSC + GA4
+
+Vedi [Private analytics MCP — setup](private-mcp-setup.md) per report live indipendenti dallo slug, discovery GA4, realtime, funnel sperimentali, confronto proprietà, cache read-only e trasporto HTTP opzionale separato. Il launcher stdio rimane compatibile.
