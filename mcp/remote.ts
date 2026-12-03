@@ -9,7 +9,8 @@ import { createAnalyticsServices,registerAnalyticsTools,ANALYTICS_SCOPE } from "
 import { authorize,protectedResource,readRemoteAuth } from "./remote-auth";
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
-dotenv.config({path:join(root,".env"),quiet:true});
+// Remote process never loads the dashboard .env (which may contain release or finance credentials).
+dotenv.config({path:resolve(root,process.env.MCP_REMOTE_ENV_FILE??".env.mcp"),quiet:true});
 if(process.env.MCP_REMOTE_ENABLED!=="true")throw new Error("Remote MCP disabled. See docs/guide/private-mcp-setup.md.");
 if(process.env.GOOGLE_SERVICE_ACCOUNT_FILE)process.env.GOOGLE_SERVICE_ACCOUNT_FILE=resolve(root,process.env.GOOGLE_SERVICE_ACCOUNT_FILE);
 const auth=readRemoteAuth(process.env),port=Number(process.env.MCP_REMOTE_PORT??"8765");
