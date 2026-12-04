@@ -16,7 +16,7 @@ type Services=ReturnType<typeof createAnalyticsServices>;
 export function registerAnalyticsTools(server:McpServer,services:Services,remote=false,oauth=false){
  const {catalog,gsc,ga4}=services;
  const output=async(fn:()=>Promise<unknown>|unknown)=>{
-  try{return {content:[{type:"text" as const,text:JSON.stringify(await fn())}]};}
+  try{const data=await fn();const text=JSON.stringify(data);if(Buffer.byteLength(text)>200000)throw new ReportError("response_too_large","Reduce the period or page size.");return {content:[{type:"text" as const,text}],structuredContent:{data}};}
   catch(e){return {isError:true,content:[{type:"text" as const,text:JSON.stringify({error:e instanceof ReportError?e.code:"upstream_error",message:e instanceof ReportError?e.message:"Unable to read analytics. Check provider permissions, configuration and quotas."})}]};}
  };
  function resolve(provider:"gsc"|"ga4",s:string|undefined,explicit:string|undefined){

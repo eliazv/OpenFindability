@@ -8,6 +8,7 @@ on:
       - 'lib/connectors/**'
       - 'lib/integrations/**'
       - 'scripts/sync-local-warehouse.ts'
+      - 'deploy/mcp/**'
       - 'lib/integrations/sheets-export.ts'
       - 'tests/**'
       - 'package.json'
@@ -16,6 +17,7 @@ on:
   push:
     branches:
       - 'feat/private-analytics-mcp-*'
+      - 'feat/private-mcp-provider-expansion'
   workflow_dispatch:
 concurrency:
   group: private-analytics-${{ github.ref }}

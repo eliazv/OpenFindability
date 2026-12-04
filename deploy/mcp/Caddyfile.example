@@ -1,0 +1,14 @@
+# Replace hostname and use the exact same public URL as MCP_REMOTE_RESOURCE.
+# OAuth mode only: the MCP resource server enforces auth, audience and owner.
+mcp.example.com {
+    @mcp path /mcp /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/mcp
+    handle @mcp {
+        request_body {
+            max_size 64KB
+        }
+        reverse_proxy 127.0.0.1:8765
+    }
+    handle {
+        respond 404
+    }
+}

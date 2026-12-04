@@ -1,0 +1,30 @@
+[Unit]
+Description=OpenFindability private analytics MCP
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=openfindability-mcp
+Group=openfindability-mcp
+WorkingDirectory=/opt/openfindability
+Environment=MCP_REMOTE_ENV_FILE=/etc/openfindability/mcp.env
+ExecStart=/usr/bin/pnpm run mcp:remote
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadOnlyPaths=/opt/openfindability /etc/openfindability
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

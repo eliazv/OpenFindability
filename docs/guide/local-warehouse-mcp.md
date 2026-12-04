@@ -8,3 +8,5 @@ To schedule refresh, use an existing cron/systemd timer after the normal provide
 No cron is installed by this branch. MotherDuck can be disabled by simply not scheduling/running sync:warehouse -- --apply. Existing cloud data is not deleted. The Tools page displays local file metadata, not a live health check.
 
 Test: pnpm typecheck; pnpm run test:mcp; pnpm run test:seo-geo. Test actual host/VPN, OAuth provider, HTTPS endpoint and client compatibility before enabling remote access. No automated deployment or OAuth issuer is provisioned.
+
+Deployment templates: [deploy/mcp](../../deploy/mcp/README.md) includes systemd service/timer and a TLS reverse proxy example. They are intentionally not installed automatically; adapt paths and file permissions first.
