@@ -40,7 +40,9 @@ function audit(path, bytes, location) {
   const key = location + ":" + path;
   if (seen.has(key)) return;
   seen.add(key);
-  if (path !== ".env.example" && path !== "data/.gitkeep" && badPaths.some((rule) => rule.test(path))) {
+  // This Next.js route is application source, not a private analytics export.
+  // Keep scanning its contents for credentials; only the filename rule is exempt.
+  if (path !== ".env.example" && path !== "data/.gitkeep" && path !== "app/data/page.tsx" && badPaths.some((rule) => rule.test(path))) {
     issues.push({ path, location, category: "tracked private filename" });
   }
   if (bytes.length > 8_000_000) {

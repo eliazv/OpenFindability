@@ -14,9 +14,9 @@ test("an unknown, empty or ambiguous scope fails closed", () => {
   assert.throws(() => selectSyncProjects([projects[0], projects[0]], "example-web"));
 });
 test("OAuth errors expose neither the request object nor credentials in messages", () => {
-  const error = Object.assign(new Error("invalid_grant"), { config: { data: { refresh_token: "private-test-token" } } });
+  const error = Object.assign(new Error("invalid_grant"), { config: { data: { refresh_token: "dummy-token" } } });
   assert.match(cliErrorMessage(error), /authorization expired/i);
-  assert.doesNotMatch(cliErrorMessage(error), /private-test-token|config|refresh_token/);
-  assert.equal(cliErrorMessage(new Error("Failed with private-test-token"), { ADSENSE_REFRESH_TOKEN: "private-test-token" }), "Failed with [REDACTED]");
+  assert.doesNotMatch(cliErrorMessage(error), /dummy-token|config|refresh_token/);
+  assert.equal(cliErrorMessage(new Error("Failed with dummy-token"), { ADSENSE_REFRESH_TOKEN: "dummy-token" }), "Failed with [REDACTED]");
   assert.equal(cliErrorMessage({ config: { token: "private" } }), "Command failed.");
 });

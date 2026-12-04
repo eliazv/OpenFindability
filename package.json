@@ -97,7 +97,9 @@
     "test:product-analytics": "tsx --test tests/product-analytics.test.ts",
     "product:refresh": "tsx scripts/refresh-product-analytics.ts",
     "finance": "tsx scripts/finance.ts",
-    "test:finance": "tsx --test tests/finance.test.ts tests/finance-estimates.test.ts"
+    "test:finance": "tsx --test tests/finance.test.ts tests/finance-estimates.test.ts",
+    "mcp:remote": "tsx mcp/remote.ts",
+    "test:mcp": "tsx --test tests/mcp-analytics.test.ts tests/mcp-remote-auth.test.ts tests/mcp-catalog.test.ts tests/ga4-appsscript.test.mjs tests/mcp-http.test.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",
