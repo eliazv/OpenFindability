@@ -11,7 +11,7 @@ No extra MCP server or dependency is required. Existing sync connectors still ow
 - Connector inventory, sanitized sync status, cached SEO opportunities.
 
 ## Remote setup
-Start from private-mcp-setup.md. In ignored .env.mcp set MCP_REMOTE_EXTENDED_ENABLED=true, MCP_REMOTE_DB_FILE to a consistent migrated snapshot, and MCP_REMOTE_PROJECT_SLUGS to comma-separated approved slugs. The extra tools use only those mappings. The existing Google live tools continue to use permissions of the Google principal; the older catalog/list_projects tool is not filtered by this new extended allowlist. Use a sanitized snapshot and a dedicated principal with exactly the intended Google properties. Do not expose a dashboard DB containing release keys to an untrusted host; create a dedicated copy or export, protect it with restrictive filesystem permissions.
+Start from private-mcp-setup.md. In ignored .env.mcp set MCP_REMOTE_EXTENDED_ENABLED=true, MCP_REMOTE_DB_FILE to a consistent migrated snapshot, and MCP_REMOTE_PROJECT_SLUGS to comma-separated approved slugs. The extra tools use only those mappings. The existing Google live tools continue to use permissions of the Google principal for explicit properties; the older catalog/list_projects and cached daily tools now honor the project allowlist when set. Use a sanitized snapshot and a dedicated principal with exactly the intended Google properties. Do not expose a dashboard DB containing release keys to an untrusted host; create a dedicated copy or export, protect it with restrictive filesystem permissions.
 
 Set UMAMI_BASE_URL to the actual instance root or API root and UMAMI_API_KEY to a self-hosted API key (or valid access token for older versions). Use a read-only account with access to the intended sites. If the instance is private, place the MCP runtime on the same host/private network or join the host to the VPN. The client never connects to the VPN. Do not expose Umami publicly. Prefer TLS even on private networks; allow HTTP only on trusted isolated networking. Verify connectivity from the actual MCP runtime. If VPN is unavailable, the cached daily report remains usable as long as a fresh snapshot is available.
 
@@ -22,3 +22,5 @@ pnpm typecheck; pnpm run test:mcp; pnpm run test:integrations; pnpm build. Then 
 
 ## Remaining
 OAuth issuer and HTTPS deployment are separate prerequisites; this branch does not provision infrastructure. Add deployment-specific secret injection, rate limiting, health checks and monitored refresh of consistent snapshots. Validate all provider responses against production versions before enabling external access. 
+
+See [local warehouse MCP](local-warehouse-mcp.md) for private DuckDB reports independent of MotherDuck.

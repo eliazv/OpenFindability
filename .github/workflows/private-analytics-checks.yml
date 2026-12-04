@@ -6,6 +6,8 @@ on:
       - 'integrations/google-sheets-ga4/**'
       - 'scripts/audit-public-repo.mjs'
       - 'lib/connectors/**'
+      - 'lib/integrations/**'
+      - 'scripts/sync-local-warehouse.ts'
       - 'lib/integrations/sheets-export.ts'
       - 'tests/**'
       - 'package.json'
@@ -36,6 +38,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm run test:mcp
+      - run: pnpm run test:seo-geo
       - run: pnpm run test:gsc
       - run: pnpm run test:integrations
       - run: pnpm run test:reliability

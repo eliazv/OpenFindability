@@ -5,6 +5,7 @@ import { createReadOnlyCatalog } from "./analytics-catalog";
 import { createAnalyticsServices } from "./analytics-tools";
 import { createPrivateMcpHttpServer } from "./remote-http";
 import { createProviderCatalog } from "./provider-catalog";
+import { createWarehouseReader } from "./warehouse-tools";
 import { readRemoteAuth } from "./remote-auth";
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
@@ -16,11 +17,15 @@ const auth=readRemoteAuth(process.env),port=Number(process.env.MCP_REMOTE_PORT??
 if(!Number.isInteger(port)||port<1024||port>65535)throw new Error("Invalid MCP_REMOTE_PORT.");
 if(auth.mode==="oauth"&&new URL(auth.resource).pathname!=="/mcp")throw new Error("MCP_REMOTE_RESOURCE must use canonical /mcp path.");
 const path=process.env.MCP_REMOTE_DB_FILE;
-const services=createAnalyticsServices(path?createReadOnlyCatalog(resolve(root,path)):undefined);
 const enabled=process.env.MCP_REMOTE_EXTENDED_ENABLED==="true";
 const allowed=process.env.MCP_REMOTE_PROJECT_SLUGS?.split(",").map(s=>s.trim()).filter(Boolean);
 if(enabled&&(!path||!allowed?.length))throw new Error("Extended MCP requires MCP_REMOTE_DB_FILE and explicit MCP_REMOTE_PROJECT_SLUGS.");
 const providers=enabled&&path?createProviderCatalog(resolve(root,path),new Set(allowed)):undefined;
-const http=createPrivateMcpHttpServer(auth,services,undefined,providers);
+const projectFilter=allowed?.length?new Set(allowed):undefined;
+const services=createAnalyticsServices(path?createReadOnlyCatalog(resolve(root,path),projectFilter):undefined);
+const warehousePath=process.env.MCP_REMOTE_WAREHOUSE_FILE;
+if(warehousePath&&!projectFilter)throw new Error("Warehouse MCP requires explicit allowed projects.");
+const warehouse=warehousePath?createWarehouseReader(resolve(root,warehousePath),projectFilter):undefined;
+const http=createPrivateMcpHttpServer(auth,services,undefined,providers,warehouse);
 http.listen(port,"127.0.0.1",()=>console.error("Private analytics MCP listening on loopback port "+port));
 for(const signal of ["SIGINT","SIGTERM"] as const)process.on(signal,()=>http.close(()=>process.exit(0)));

@@ -2,14 +2,15 @@ import Database from "better-sqlite3";
 import { checkPeriod, ReportError } from "@/lib/connectors/analytics-reports";
 
 export type AnalyticsProject={slug:string;name:string;gscProperty:string|null;ga4PropertyId:string|null;websiteUrl:string|null;type:string};
-export function createReadOnlyCatalog(path:string){
+export function createReadOnlyCatalog(path:string,allowed?:ReadonlySet<string>){
  function read<T>(fn:(db:Database.Database)=>T):T{
   const db=new Database(path,{readonly:true,fileMustExist:true});
   try{db.pragma("query_only = ON");db.pragma("busy_timeout = 5000");return fn(db);}finally{db.close();}
  }
  return {
-  projects:()=>read(db=>db.prepare("SELECT slug,name,gsc_property AS gscProperty,ga4_property_id AS ga4PropertyId,website_url AS websiteUrl,type FROM projects ORDER BY slug").all() as AnalyticsProject[]),
+  projects:()=>read(db=>db.prepare("SELECT slug,name,gsc_property AS gscProperty,ga4_property_id AS ga4PropertyId,website_url AS websiteUrl,type FROM projects ORDER BY slug").all() as AnalyticsProject[]).filter(p=>!allowed||allowed.has(p.slug)),
   daily(slug:string,start:string,end:string,source:"ga4"|"gsc"|"umami"){
+   if(allowed&&!allowed.has(slug))throw new ReportError("unknown_project","Project not available.");
    checkPeriod(start,end,730);
    return read(db=>{
     const project=db.prepare("SELECT id FROM projects WHERE slug = ?").get(slug) as {id:string}|undefined;
