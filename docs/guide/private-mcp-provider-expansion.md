@@ -5,9 +5,9 @@ No extra MCP server or dependency is required. Existing sync connectors still ow
 ## Coverage
 - Existing live GSC and GA4 tools remain unchanged.
 - Live Umami report, ranked breakdown (pages/referrers/countries/devices/browsers/events), active visitors; UTC period dates. Set UMAMI_API_VERSION=2 or 3 to match installed version.
-- Live RevenueCat current overview; read-only project key in MCP_REVENUECAT_KEYS_JSON (JSON keyed by slug), or REVENUECAT_API_KEY for one project. Historical observations through get_provider_daily. RevenueCat rolling revenue, MRR and subscriber counts must not be summed.
+- Live RevenueCat current overview; read-only project key in MCP_REVENUECAT_KEYS_JSON (JSON keyed by slug), or REVENUECAT_API_KEY for one project. Year-to-date store-level chart summary (trials, conversions, refunds, revenue) via get_revenuecat_store_summary; historical observations through get_provider_daily. RevenueCat rolling revenue, MRR and subscriber counts must not be summed.
 - Live AdMob/AdSense report up to 31 days, mapped to project. AdMob network and mediation are separate; keep currencies separate.
-- Cached daily metrics for all existing snapshot sources; detailed Android installs/vitals, iOS downloads/retention, ASO keywords, ratings, ad mediation, GA4 landing, web performance and GEO observation coverage. GEO numeric breakdowns, product cohort data, provider-specific live store APIs and warehouse reports are follow-up work. Cached rows are not a live connection. Existing local growth tools remain.
+- Cached daily metrics for all existing snapshot sources; detailed Android installs/vitals, iOS downloads/retention, ASO keywords, ratings, ad mediation, GA4 landing, web performance and GEO observation windows and numeric metrics. Detailed GEO dimensions, product cohort data, provider-specific live store APIs and warehouse reports are follow-up work. Cached rows are not a live connection. Existing local growth tools remain.
 - Connector inventory, sanitized sync status, cached SEO opportunities.
 
 ## Remote setup

@@ -43,7 +43,7 @@ export async function syncUmamiProject(project: Project, startDate: string, endD
     return skipped(project.id, "UMAMI_API_KEY is not configured.");
   }
 
-  const isCloud = new URL(baseUrl).hostname.endsWith("umami.is");
+  const isCloud = ["api.umami.is","cloud.umami.is"].includes(new URL(baseUrl).hostname);
   const createdAt = new Date().toISOString();
   const snapshots: MetricSnapshot[] = [];
 
@@ -57,10 +57,12 @@ export async function syncUmamiProject(project: Project, startDate: string, endD
         Accept: "application/json",
         ...(isCloud ? { "x-umami-api-key": apiKey } : { Authorization: `Bearer ${apiKey}` }),
       },
+      signal: AbortSignal.timeout(15000),
+      redirect: "error",
     });
 
     if (!response.ok) {
-      throw new Error(`Umami request failed for ${project.name}: ${response.status} ${await response.text()}`);
+      throw new Error(`Umami request failed for ${project.name}: HTTP ${response.status}`);
     }
 
     const payload = (await response.json()) as UmamiStatsResponse;
@@ -103,6 +105,6 @@ function skipped(projectId: string, message: string) {
 
 function buildUmamiUrl(baseUrl: string, path: string) {
   const normalized = baseUrl.replace(/\/$/, "");
-  const prefix = normalized.endsWith("/v1") ? "" : "/api";
+  const prefix = /\/(?:v1|api)$/.test(normalized) ? "" : "/api";
   return new URL(`${normalized}${prefix}${path}`);
 }

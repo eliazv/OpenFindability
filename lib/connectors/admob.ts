@@ -57,7 +57,7 @@ export async function syncAdmobProject(project: Project, startDate: string, endD
         dimensionFilters: [{ dimension: "APP", matchesAny: { values: appIds } }],
       },
     },
-  });
+  }, {timeout: 20000});
 
   const networkEntries = toEntries(networkResponse.data);
   const currency = networkEntries.find((entry) => entry.header)?.header?.localizationSettings?.currencyCode ?? undefined;
@@ -145,7 +145,7 @@ async function fetchMediationMetrics(
         dimensionFilters: [{ dimension: "APP", matchesAny: { values: appIds } }],
       },
     },
-  });
+  }, {timeout: 20000});
 
   const entries = toEntries(response.data);
   const currency = entries.find((entry) => entry.header)?.header?.localizationSettings?.currencyCode ?? undefined;

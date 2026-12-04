@@ -13,7 +13,7 @@ const DETAILS={
  aso_keywords:{table:"app_keywords",fields:"date,keyword,country,popularity_score AS popularity,difficulty_score AS difficulty,opportunity_score AS opportunity,app_rank AS rank,created_at AS fetchedAt",date:"date"},
  ga4_landing:{table:"ga4_landing_metrics",fields:"date,hostname,landing_page AS landingPage,channel,source_medium AS sourceMedium,device,sessions,engaged_sessions AS engagedSessions,key_events AS keyEvents,session_key_event_rate AS sessionKeyEventRate,time_zone AS timeZone,fetched_at AS fetchedAt",date:"date"},
  web_performance:{table:"web_performance_metrics",fields:"date,source,url,scope,device,status,lcp_ms AS lcpMs,inp_ms AS inpMs,cls,fcp_ms AS fcpMs,tbt_ms AS tbtMs,performance_score AS performanceScore,fetched_at AS fetchedAt",date:"date"},
- seo_geo:{table:"seo_geo_observations",fields:"source,kind,window_start AS windowStart,window_end AS windowEnd,grain,fetched_at AS fetchedAt",date:"window_end"},
+ seo_geo:{table:"seo_geo_observations",fields:"source,kind,window_start AS windowStart,window_end AS windowEnd,grain,metrics AS safeNumericInput,fetched_at AS fetchedAt",date:"substr(window_end,1,10)"},
  review_ratings:{table:"app_reviews",fields:"date,rating,language,app_version_name AS appVersion,thumbs_up AS thumbsUp,created_at AS fetchedAt",date:"date"},
 } as const;
 export const DETAIL_TYPES=["admob_mediation","play_installs","play_vitals","ios_analytics","aso_keywords","ga4_landing","web_performance","seo_geo","review_ratings"] as const;
@@ -44,7 +44,13 @@ export function createProviderCatalog(path:string,allowed?:ReadonlySet<string>){
    if(!DETAIL_TYPES.includes(kind)||!Number.isInteger(limit)||limit<1||limit>200||!Number.isInteger(offset)||offset<0||offset>100000)throw new ReportError("invalid_detail","Invalid detail or pagination.");
    const d=DETAILS[kind];
    return read(db=>{const p=project(db,slug);const rows=db.prepare("SELECT "+d.fields+" FROM "+d.table+" WHERE project_id=? AND "+d.date+" BETWEEN ? AND ? ORDER BY "+d.date+" DESC,id LIMIT ? OFFSET ?").all(p.id,start,end,limit+1,offset);
-    return {slug,kind,mode:"cache",period:range,rows:rows.slice(0,limit),nextOffset:rows.length>limit?offset+limit:null,warnings:[...warnings,"Detail rows may overlap, and absence is not zero. Mediation is not additive to network revenue. GEO observations may have overlapping windows."]};});
+    return {slug,kind,mode:"cache",period:range,rows:rows.slice(0,limit).map(row=>{
+      if(kind!=="seo_geo")return row;
+      const {safeNumericInput,...safe}=row as Record<string,unknown>;
+      let values:Record<string,unknown>={};try{values=JSON.parse(String(safeNumericInput))??{};}catch{}
+      const metrics=Object.fromEntries(Object.entries(values).filter(([k,v])=>/^[A-Za-z][A-Za-z0-9_]{0,50}$/.test(k)&&typeof v==="number"&&Number.isFinite(v)).slice(0,40));
+      return {...safe,metrics};
+    }),nextOffset:rows.length>limit?offset+limit:null,warnings:[...warnings,"Detail rows may overlap, and absence is not zero. Mediation is not additive to network revenue. GEO observations may have overlapping windows."]};});
   },
   status(slug:string){return read(db=>{const p=project(db,slug);return {slug,mode:"cache",rows:db.prepare("SELECT source,status,started_at AS startedAt,finished_at AS finishedAt FROM connector_runs WHERE project_id=? ORDER BY started_at DESC LIMIT 50").all(p.id)};});},
   opportunities(slug:string,limit:number){return read(db=>{const p=project(db,slug);return {slug,mode:"cache",rows:db.prepare("SELECT type,title,severity,score,detected_at AS detectedAt FROM opportunities WHERE project_id=? AND status='open' ORDER BY score DESC LIMIT ?").all(p.id,Math.min(100,Math.max(1,limit)))};});}

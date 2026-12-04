@@ -38,7 +38,7 @@ export async function syncAdsenseProject(project: Project, startDate: string, en
     "endDate.year": end.year,
     "endDate.month": end.month,
     "endDate.day": end.day,
-  });
+  }, {timeout: 20000});
 
   const headers = response.data.headers ?? [];
   const rows = response.data.rows ?? [];

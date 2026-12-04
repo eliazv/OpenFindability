@@ -41,10 +41,10 @@ export function createUmamiReports(config:Config,request:typeof fetch=fetch){
    const type=dimension==="page"?(config.version==="2"?"url":"path"):dimension;
    const data=await call(id,"metrics",{...params(start,end),type,limit:String(limit)});
    if(!Array.isArray(data))throw new ReportError("upstream_error","Unexpected Umami metrics response.");
-   const rows=data.slice(0,limit).flatMap((r:unknown)=>{if(!r||typeof r!=="object")return [];const x=r as Record<string,unknown>;return typeof x.x==="string"&&typeof x.y==="number"&&Number.isFinite(x.y)?[{label:x.x.split(/[?#]/)[0].slice(0,300),value:x.y}]:[];});
+   const rows=data.slice(0,limit).flatMap((r:unknown)=>{if(!r||typeof r!=="object")return [];const x=r as Record<string,unknown>;return (typeof x.x==="string"||x.x===null)&&typeof x.y==="number"&&Number.isFinite(x.y)?[{label:typeof x.x==="string"?x.x.split(/[?#]/)[0].slice(0,300):null,value:x.y}]:[];});
    if(data.length&&!rows.length)throw new ReportError("upstream_error","Unrecognized Umami breakdown format.");
    return {source:"umami",mode:"live",dimension,period:{startDate:start,endDate:end,timeZone:"UTC"},rows,fetchedAt:new Date().toISOString(),warnings:["Ranked provider metric counts; not necessarily unique visitors. URL query strings and fragments omitted."]};
   },
-  async active(id:string){const data=await call(id,"active",{});const r=Array.isArray(data)?data[0]:data;const visitors=value(r?.visitors??r?.x);if(visitors===null)throw new ReportError("upstream_error","Unrecognized Umami active response.");return {source:"umami",mode:"live",visitors,fetchedAt:new Date().toISOString(),warnings:["Provider realtime window."]};}
+  async active(id:string){const data=await call(id,"active",{});const row:unknown=Array.isArray(data)?data[0]:data;const r=row&&typeof row==="object"?row as Record<string,unknown>:{};const visitors=value(r.visitors??r.x);if(visitors===null)throw new ReportError("upstream_error","Unrecognized Umami active response.");return {source:"umami",mode:"live",visitors,fetchedAt:new Date().toISOString(),warnings:["Provider realtime window."]};}
  };
 }
