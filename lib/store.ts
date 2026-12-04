@@ -507,6 +507,18 @@ export async function insertAscExperimentTreatment(treatment: AscExperimentTreat
   insertAscExperimentTreatmentWith(db, treatment);
 }
 
+/** Append-only App Store copy history, written without materializing the whole store. */
+export function appendAscMetadataSnapshotsWith(database: AppDb, rows: AscMetadataSnapshot[]): void {
+  if (rows.length === 0) return;
+  getSqliteHandle(database).transaction(() => {
+    for (const batch of chunk(rows, INSERT_CHUNK_SIZE)) database.insert(ascMetadataSnapshotsTable).values(batch).run();
+    bumpStoreRevision(database);
+  }).immediate();
+}
+export async function appendAscMetadataSnapshots(rows: AscMetadataSnapshot[]): Promise<void> {
+  appendAscMetadataSnapshotsWith(db, rows);
+}
+
 export async function updateData(mutator: (data: AppData) => AppData | void): Promise<AppData> {
   // Retry the synchronous mutation against a fresh snapshot after a conflict.
   for (let attempt = 0; attempt < 3; attempt++) {

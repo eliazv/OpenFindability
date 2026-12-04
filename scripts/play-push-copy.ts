@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { readFile } from "node:fs/promises";
 import { getPlayStoreListing, updatePlayStoreListing } from "@/lib/connectors/play-console";
-import { readData } from "@/lib/store";
+import { readProjects } from "@/lib/store";
 
 type Args = {
   slug?: string;
@@ -14,7 +14,7 @@ type Args = {
 };
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { apply: false, language: "it" };
+  const args: Args = { apply: false, language: "it-IT" };
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
     if (!token.startsWith("--")) continue;
@@ -49,16 +49,17 @@ async function main() {
   const args = parseArgs(rest);
   if (!args.slug) throw new Error("--slug is required.");
 
-  const data = await readData();
-  const project = data.projects.find((p) => p.slug === args.slug);
+  // Only the projects table: loading the whole store exhausts the Node heap on large databases.
+  const projects = await readProjects();
+  const project = projects.find((p) => p.slug === args.slug);
   if (!project) {
-    throw new Error(`No project found with slug "${args.slug}". Configured slugs: ${data.projects.map((p) => p.slug).join(", ")}`);
+    throw new Error(`No project found with slug "${args.slug}". Configured slugs: ${projects.map((p) => p.slug).join(", ")}`);
   }
   if (!project.playConsolePackageName) {
     throw new Error(`Project "${project.slug}" has no playConsolePackageName configured.`);
   }
   const packageName = project.playConsolePackageName;
-  const language = args.language ?? "it";
+  const language = args.language ?? "it-IT";
 
   if (command === "pull") {
     const listing = await getPlayStoreListing(packageName, language);

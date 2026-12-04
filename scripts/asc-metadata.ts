@@ -10,7 +10,7 @@ import {
   updateAppInfoLocalization,
   updateAppStoreVersionLocalization,
 } from "@/lib/connectors/appstoreconnect";
-import { readData, updateData } from "@/lib/store";
+import { appendAscMetadataSnapshots, appendConnectorRun, readProjects } from "@/lib/store";
 import type { AscMetadataSnapshot, ConnectorRun } from "@/lib/types";
 
 type Args = {
@@ -72,10 +72,11 @@ async function main() {
   const args = parseArgs(rest);
   if (!args.slug) throw new Error("--slug is required.");
 
-  const data = await readData();
-  const project = data.projects.find((p) => p.slug === args.slug);
+  // Only the projects table: loading the whole store exhausts the Node heap on large databases.
+  const projects = await readProjects();
+  const project = projects.find((p) => p.slug === args.slug);
   if (!project) {
-    throw new Error(`No project found with slug "${args.slug}". Configured slugs: ${data.projects.map((p) => p.slug).join(", ")}`);
+    throw new Error(`No project found with slug "${args.slug}". Configured slugs: ${projects.map((p) => p.slug).join(", ")}`);
   }
   if (!project.appStoreTrackId) {
     throw new Error(`Project "${project.slug}" has no appStoreTrackId configured. Run "pnpm run asc:apps" to find it.`);
@@ -149,9 +150,7 @@ async function runPull(appId: string, project: { id: string; slug: string }, arg
     return;
   }
 
-  await updateData((d) => {
-    d.ascMetadataSnapshots.push(...rows);
-  });
+  await appendAscMetadataSnapshots(rows);
 
   const reportsDir = path.join(process.cwd(), "project", project.slug, "reports");
   await mkdir(reportsDir, { recursive: true });
@@ -266,24 +265,20 @@ async function runPush(appId: string, project: { id: string; slug: string }, arg
     rawJson: { pushedFields: { ...appInfoFields, ...versionFields } },
     createdAt: nowIso(),
   };
-  await updateData((d) => {
-    d.ascMetadataSnapshots.push(row);
-  });
+  await appendAscMetadataSnapshots([row]);
 
   console.log("\nMetadata update accepted. Verify the draft in App Store Connect; visibility depends on review and release state.");
 }
 
 async function recordRun(projectId: string, startedAt: string, status: ConnectorRun["status"], errorMessage?: string) {
-  await updateData((d) => {
-    d.connectorRuns.push({
-      id: createId("run"),
-      source: "asc_metadata",
-      projectId,
-      status,
-      startedAt,
-      finishedAt: nowIso(),
-      errorMessage,
-    });
+  await appendConnectorRun({
+    id: createId("run"),
+    source: "asc_metadata",
+    projectId,
+    status,
+    startedAt,
+    finishedAt: nowIso(),
+    errorMessage,
   });
 }
 

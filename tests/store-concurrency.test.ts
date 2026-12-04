@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { createDb, getSqliteHandle } from "../lib/db/client";
-import { findAscExperimentWith, insertAscExperimentTreatmentWith, insertAscExperimentWith, readDataWith, replaceProjectAscExperimentsWith, StaleStoreSnapshotError, updateProjectWith, writeDataWith } from "../lib/store";
+import { appendAscMetadataSnapshotsWith, findAscExperimentWith, insertAscExperimentTreatmentWith, insertAscExperimentWith, readDataWith, replaceProjectAscExperimentsWith, StaleStoreSnapshotError, updateProjectWith, writeDataWith } from "../lib/store";
 import { observation } from "../lib/connectors/seo-geo-common";
 
 test("targeted metadata updates preserve analytics and invalidate stale full-store snapshots", () => {
@@ -148,5 +148,25 @@ test("PPO experiment writes touch only their tables and never load the full stor
     assert.throws(() => writeDataWith(database, stale), StaleStoreSnapshotError);
     assert.throws(() => replaceProjectAscExperimentsWith(database, "p", [exp("x", "q")], []), /belong/);
     assert.throws(() => replaceProjectAscExperimentsWith(database, "p", [], [{ id: "t", experimentId: "missing", ascTreatmentId: "t", name: "x", createdAt: "x" }]), /reference/);
+  } finally { getSqliteHandle(database).close(); }
+});
+
+test("App Store copy snapshots append without rewriting other tables", () => {
+  const database = createDb(":memory:", path.join(process.cwd(), "drizzle"));
+  try {
+    const data = readDataWith(database);
+    data.projects.push({ id: "p", slug: "p", name: "p", type: "app", createdAt: "2026-12-01", updatedAt: "2026-12-01" });
+    data.metricSnapshots.push({ id: "metric", projectId: "p", source: "gsc", date: "2026-12-01", clicks: 3, rawJson: {}, createdAt: "2026-12-01" });
+    writeDataWith(database, data);
+    const stale = readDataWith(database);
+    appendAscMetadataSnapshotsWith(database, []);
+    writeDataWith(database, readDataWith(database)); // An empty append does not bump the revision.
+    const before = readDataWith(database);
+    const rows = Array.from({ length: 120 }, (_, i) => ({ id: `s${i}`, projectId: "p", locale: "it", kind: "pull" as const, name: `n${i}`, createdAt: "2026-12-01" }));
+    appendAscMetadataSnapshotsWith(database, rows);
+    const after = readDataWith(database);
+    assert.equal(after.ascMetadataSnapshots.length, 120);
+    assert.deepEqual(after.metricSnapshots, stale.metricSnapshots);
+    assert.throws(() => writeDataWith(database, before), StaleStoreSnapshotError);
   } finally { getSqliteHandle(database).close(); }
 });
