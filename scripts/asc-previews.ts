@@ -17,7 +17,7 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { getAscToken, getEditableAppStoreVersion, getAppStoreVersionLocalizations } from "@/lib/connectors/appstoreconnect";
 import { requestAscJson } from "@/lib/connectors/asc-request";
-import { readData } from "@/lib/store";
+import { readProjects } from "@/lib/store";
 
 type Json = { data: any; included?: any[] };
 const TYPES = new Set(["IPHONE_67", "IPHONE_61", "IPHONE_65", "IPHONE_58", "IPHONE_55", "IPAD_PRO_3GEN_129", "IPAD_PRO_129"]);
@@ -47,8 +47,7 @@ async function main() {
   if (size > 500 * 1024 * 1024) throw new Error("Preview larger than 500 MB");
   const mimeType = /\.mov$/i.test(file) ? "video/quicktime" : "video/mp4";
 
-  const data = await readData();
-  const project = data.projects.find((p) => p.slug === args.slug);
+  const project = (await readProjects()).find((p) => p.slug === args.slug);
   if (!project?.appStoreTrackId) throw new Error(`Project ${args.slug} has no App Store app ID.`);
   const version = await getEditableAppStoreVersion(String(project.appStoreTrackId));
   if (!version) throw new Error("No editable App Store version: create one in App Store Connect first.");

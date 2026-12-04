@@ -19,7 +19,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { getAscToken, getEditableAppStoreVersion, getAppStoreVersionLocalizations } from "@/lib/connectors/appstoreconnect";
 import { requestAscJson } from "@/lib/connectors/asc-request";
-import { readData } from "@/lib/store";
+import { readProjects } from "@/lib/store";
 
 type Json = { data: any; included?: any[] };
 type Kind = "header" | "search";
@@ -74,8 +74,7 @@ function validate(kind: Kind, info: ReturnType<typeof imageInfo>, file: string) 
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const data = await readData();
-  const project = data.projects.find((p) => p.slug === args.slug);
+  const project = (await readProjects()).find((p) => p.slug === args.slug);
   if (!project?.appStoreTrackId) throw new Error(`Project ${args.slug} has no App Store app ID.`);
   const appId = String(project.appStoreTrackId);
 
@@ -116,7 +115,7 @@ async function main() {
       relationships: { assetLibrary: { data: { type: "appAssetLibraries", id: library.id } } } } }) })).data;
     for (const op of created.attributes.uploadOperations ?? []) {
       const headers = Object.fromEntries((op.requestHeaders ?? []).map((h: { name: string; value: string }) => [h.name, h.value]));
-      const response = await fetch(op.url, { method: op.method, headers, body: item.bytes.subarray(op.offset, op.offset + op.length), signal: AbortSignal.timeout(180_000) });
+      const response = await fetch(op.url, { method: op.method, headers, body: new Uint8Array(item.bytes.subarray(op.offset, op.offset + op.length)), signal: AbortSignal.timeout(180_000) });
       if (!response.ok) throw new Error(`Upload of ${path.basename(item.file)} failed: HTTP ${response.status}`);
     }
     await api(`appAssetLibraryImages/${created.id}`, { method: "PATCH", body: JSON.stringify({ data: {
