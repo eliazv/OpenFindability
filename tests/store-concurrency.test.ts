@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { createDb, getSqliteHandle } from "../lib/db/client";
-import { readDataWith, StaleStoreSnapshotError, updateProjectWith, writeDataWith } from "../lib/store";
+import { findAscExperimentWith, insertAscExperimentTreatmentWith, insertAscExperimentWith, readDataWith, replaceProjectAscExperimentsWith, StaleStoreSnapshotError, updateProjectWith, writeDataWith } from "../lib/store";
 import { observation } from "../lib/connectors/seo-geo-common";
 
 test("targeted metadata updates preserve analytics and invalidate stale full-store snapshots", () => {
@@ -123,4 +123,30 @@ test("GSC row-level delta replaces refreshed rows but preserves unrelated histor
     getSqliteHandle(connection).close();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("PPO experiment writes touch only their tables and never load the full store", () => {
+  const database = createDb(":memory:", path.join(process.cwd(), "drizzle"));
+  try {
+    const data = readDataWith(database);
+    for (const id of ["p", "q"]) data.projects.push({ id, slug: id, name: id, type: "app", createdAt: "2026-12-01", updatedAt: "2026-12-01" });
+    data.metricSnapshots.push({ id: "metric", projectId: "p", source: "gsc", date: "2026-12-01", clicks: 7, rawJson: {}, createdAt: "2026-12-01" });
+    writeDataWith(database, data);
+    const stale = readDataWith(database);
+    const exp = (id: string, projectId: string) => ({ id, projectId, ascExperimentId: `asc-${id}`, name: id, state: "READY", createdAt: "2026-12-01" });
+    insertAscExperimentWith(database, exp("other", "q"));
+    insertAscExperimentWith(database, exp("old", "p"));
+    insertAscExperimentTreatmentWith(database, { id: "t-old", experimentId: "old", ascTreatmentId: "t1", name: "B", createdAt: "2026-12-01" });
+    assert.equal(findAscExperimentWith(database, "p", "asc-old")?.id, "old");
+    assert.equal(findAscExperimentWith(database, "q", "asc-old"), undefined);
+
+    replaceProjectAscExperimentsWith(database, "p", [exp("new", "p")], [{ id: "t-new", experimentId: "new", ascTreatmentId: "t2", name: "C", createdAt: "2026-12-01" }]);
+    const after = readDataWith(database);
+    assert.deepEqual(after.ascExperiments.map((e) => e.id).sort(), ["new", "other"]);
+    assert.deepEqual(after.ascExperimentTreatments.map((t) => t.id), ["t-new"]);
+    assert.deepEqual(after.metricSnapshots, stale.metricSnapshots);
+    assert.throws(() => writeDataWith(database, stale), StaleStoreSnapshotError);
+    assert.throws(() => replaceProjectAscExperimentsWith(database, "p", [exp("x", "q")], []), /belong/);
+    assert.throws(() => replaceProjectAscExperimentsWith(database, "p", [], [{ id: "t", experimentId: "missing", ascTreatmentId: "t", name: "x", createdAt: "x" }]), /reference/);
+  } finally { getSqliteHandle(database).close(); }
 });

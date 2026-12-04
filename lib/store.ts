@@ -445,6 +445,68 @@ export async function appendConnectorRun(run: ConnectorRun): Promise<void> {
   });
 }
 
+function bumpStoreRevision(database: AppDb): void {
+  getSqliteHandle(database).prepare("UPDATE _openfindability_store_revision SET revision = revision + 1 WHERE id = 1").run();
+}
+
+/**
+ * Product Page Optimization rows are written table-by-table: a full readData/updateData
+ * round trip materializes the whole store and exhausts the Node heap on large databases.
+ */
+export function replaceProjectAscExperimentsWith(
+  database: AppDb,
+  projectId: string,
+  experiments: AscExperiment[],
+  treatments: AscExperimentTreatment[],
+): void {
+  const experimentIds = new Set(experiments.map((e) => e.id));
+  if (experiments.some((e) => e.projectId !== projectId)) throw new Error("Experiments must belong to the project being replaced.");
+  if (treatments.some((t) => !experimentIds.has(t.experimentId))) throw new Error("Treatments must reference the replacement experiments.");
+  getSqliteHandle(database).transaction(() => {
+    const oldIds = database.select({ id: ascExperimentsTable.id }).from(ascExperimentsTable)
+      .where(eq(ascExperimentsTable.projectId, projectId)).all().map((row) => row.id);
+    if (oldIds.length > 0) {
+      database.delete(ascExperimentTreatmentsTable).where(inArray(ascExperimentTreatmentsTable.experimentId, oldIds)).run();
+      database.delete(ascExperimentsTable).where(eq(ascExperimentsTable.projectId, projectId)).run();
+    }
+    if (experiments.length > 0) database.insert(ascExperimentsTable).values(experiments).run();
+    if (treatments.length > 0) database.insert(ascExperimentTreatmentsTable).values(treatments).run();
+    bumpStoreRevision(database);
+  }).immediate();
+}
+export async function replaceProjectAscExperiments(projectId: string, experiments: AscExperiment[], treatments: AscExperimentTreatment[]): Promise<void> {
+  replaceProjectAscExperimentsWith(db, projectId, experiments, treatments);
+}
+
+export function insertAscExperimentWith(database: AppDb, experiment: AscExperiment): void {
+  getSqliteHandle(database).transaction(() => {
+    database.insert(ascExperimentsTable).values(experiment).run();
+    bumpStoreRevision(database);
+  }).immediate();
+}
+export async function insertAscExperiment(experiment: AscExperiment): Promise<void> {
+  insertAscExperimentWith(db, experiment);
+}
+
+export function findAscExperimentWith(database: AppDb, projectId: string, ascExperimentId: string): AscExperiment | undefined {
+  const row = database.select().from(ascExperimentsTable)
+    .where(and(eq(ascExperimentsTable.projectId, projectId), eq(ascExperimentsTable.ascExperimentId, ascExperimentId))).get();
+  return row ? (denull(row) as AscExperiment) : undefined;
+}
+export async function findAscExperiment(projectId: string, ascExperimentId: string): Promise<AscExperiment | undefined> {
+  return findAscExperimentWith(db, projectId, ascExperimentId);
+}
+
+export function insertAscExperimentTreatmentWith(database: AppDb, treatment: AscExperimentTreatment): void {
+  getSqliteHandle(database).transaction(() => {
+    database.insert(ascExperimentTreatmentsTable).values(treatment).run();
+    bumpStoreRevision(database);
+  }).immediate();
+}
+export async function insertAscExperimentTreatment(treatment: AscExperimentTreatment): Promise<void> {
+  insertAscExperimentTreatmentWith(db, treatment);
+}
+
 export async function updateData(mutator: (data: AppData) => AppData | void): Promise<AppData> {
   // Retry the synchronous mutation against a fresh snapshot after a conflict.
   for (let attempt = 0; attempt < 3; attempt++) {
