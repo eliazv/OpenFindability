@@ -4,7 +4,6 @@ import { nowIso } from "@/lib/dates";
 import {
   createExperiment,
   createExperimentTreatment,
-  getEditableAppStoreVersion,
   getExperimentTreatments,
   listExperiments,
 } from "@/lib/connectors/appstoreconnect";
@@ -17,6 +16,8 @@ type Args = {
   element?: string;
   addTreatment?: string;
   name?: string;
+  traffic?: number;
+  appIcon?: string;
 };
 
 function parseArgs(argv: string[]): Args {
@@ -33,6 +34,8 @@ function parseArgs(argv: string[]): Args {
       case "element": args.element = value; break;
       case "add-treatment": args.addTreatment = value; break;
       case "name": args.name = value; break;
+      case "traffic": args.traffic = Number(value); break;
+      case "app-icon": args.appIcon = value; break;
       default:
         throw new Error(`Unknown argument --${key}`);
     }
@@ -126,12 +129,8 @@ async function runCreateExperiment(appId: string, project: { id: string; slug: s
   const name = args.createExperiment;
   if (!name) throw new Error("--create-experiment requires a name value.");
 
-  const version = await getEditableAppStoreVersion(appId);
-  if (!version) {
-    throw new Error("No editable App Store version found — Product Page Optimization experiments attach to one.");
-  }
-
-  const experiment = await createExperiment(appId, version.id, name);
+  // v2 experiments belong to the app; Apple asks for the share of traffic sent to the treatments.
+  const experiment = await createExperiment(appId, name, args.traffic ?? 50);
   await updateData((d) => {
     d.ascExperiments.push({
       id: createId("ascexp"),
@@ -147,8 +146,8 @@ async function runCreateExperiment(appId: string, project: { id: string; slug: s
 
   console.log(`Created experiment "${experiment.name}" (${experiment.id}), state=${experiment.state}.`);
   console.log(
-    "Next: attach icon/screenshot/app preview variants to it in App Store Connect (image upload isn't wired up here), " +
-      `then run --add-treatment ${experiment.id} --name "..." to register a treatment shell via the API.`,
+    `Next: run --add-treatment ${experiment.id} --name "..." [--app-icon <alternate icon set>] to add a treatment, ` +
+      "then attach screenshots/app previews (if any) and start the test in App Store Connect.",
   );
 }
 
@@ -165,7 +164,7 @@ async function runAddTreatment(project: { id: string; slug: string }, args: Args
     throw new Error(`Experiment "${ascExperimentId}" not found locally — run "pnpm run asc:experiments -- --slug ${project.slug}" to sync first.`);
   }
 
-  const treatment = await createExperimentTreatment(ascExperimentId, name);
+  const treatment = await createExperimentTreatment(ascExperimentId, name, args.appIcon);
   await updateData((d) => {
     d.ascExperimentTreatments.push({
       id: createId("ascexptr"),

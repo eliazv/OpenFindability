@@ -1,8 +1,9 @@
 const API = "https://api.appstoreconnect.apple.com/v1/";
 
+/** Relative paths resolve under /v1/; "/v2/..." targets Apple's v2 resources (e.g. PPO experiments). */
 export function ascUrl(path: string): URL {
-  const url = new URL(path.startsWith("/") ? path.slice(1) : path, API);
-  if (url.origin !== new URL(API).origin || !url.pathname.startsWith("/v1/") || url.username || url.password) {
+  const url = path.startsWith("/v2/") ? new URL(path, API) : new URL(path.startsWith("/") ? path.slice(1) : path, API);
+  if (url.origin !== new URL(API).origin || !/^\/v[12]\//.test(url.pathname) || url.username || url.password) {
     throw new Error("App Store Connect rejected an unexpected API/pagination URL.");
   }
   return url;

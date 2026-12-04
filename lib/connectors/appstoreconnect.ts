@@ -255,7 +255,7 @@ export type AscExperimentTreatmentRow = { id: string; name: string; state?: stri
 
 export async function getExperimentTreatments(experimentId: string): Promise<AscExperimentTreatmentRow[]> {
   const treatments = await ascFetchAllPages(
-    `/appStoreVersionExperimentsV2/${experimentId}/appStoreVersionExperimentTreatments`,
+    `/v2/appStoreVersionExperiments/${encodeURIComponent(experimentId)}/appStoreVersionExperimentTreatments`,
   );
   return treatments.map((t) => ({
     id: t.id,
@@ -265,22 +265,44 @@ export async function getExperimentTreatments(experimentId: string): Promise<Asc
   }));
 }
 
-// Best-effort per Apple's published resource shape. If Apple rejects the relationship payload,
-// the thrown error carries Apple's own message — adjust the `relationships` body from that,
-// rather than guessing further without a live response to react to.
-export async function createExperiment(appId: string, versionId: string, name: string): Promise<AscExperimentRow> {
-  const doc = await ascFetch<JsonApiDocument>("/appStoreVersionExperimentsV2", {
-    method: "POST",
-    body: JSON.stringify({
-      data: {
-        type: "appStoreVersionExperimentsV2",
-        attributes: { name },
-        relationships: {
-          app: { data: { type: "apps", id: appId } },
-          appStoreVersion: { data: { type: "appStoreVersions", id: versionId } },
-        },
+export type AscPlatform = "IOS" | "MAC_OS" | "TV_OS" | "VISION_OS";
+
+/** v2 experiments belong to the app, not to an App Store version; trafficProportion is a percentage. */
+export function buildCreateExperimentBody(appId: string, name: string, trafficProportion: number, platform: AscPlatform = "IOS") {
+  if (!Number.isInteger(trafficProportion) || trafficProportion < 1 || trafficProportion > 100) {
+    throw new Error("trafficProportion must be an integer between 1 and 100.");
+  }
+  return {
+    data: {
+      type: "appStoreVersionExperiments",
+      attributes: { name, trafficProportion, platform },
+      relationships: { app: { data: { type: "apps", id: appId } } },
+    },
+  };
+}
+
+/** appIconName must match an alternate app icon set shipped in an approved build. */
+export function buildCreateTreatmentBody(experimentId: string, name: string, appIconName?: string) {
+  return {
+    data: {
+      type: "appStoreVersionExperimentTreatments",
+      attributes: appIconName ? { name, appIconName } : { name },
+      relationships: {
+        appStoreVersionExperimentV2: { data: { type: "appStoreVersionExperiments", id: experimentId } },
       },
-    }),
+    },
+  };
+}
+
+export async function createExperiment(
+  appId: string,
+  name: string,
+  trafficProportion: number,
+  platform: AscPlatform = "IOS",
+): Promise<AscExperimentRow> {
+  const doc = await ascFetch<JsonApiDocument>("/v2/appStoreVersionExperiments", {
+    method: "POST",
+    body: JSON.stringify(buildCreateExperimentBody(appId, name, trafficProportion, platform)),
   });
   return {
     id: doc.data.id,
@@ -294,18 +316,11 @@ export async function createExperiment(appId: string, versionId: string, name: s
 export async function createExperimentTreatment(
   experimentId: string,
   name: string,
+  appIconName?: string,
 ): Promise<AscExperimentTreatmentRow> {
   const doc = await ascFetch<JsonApiDocument>("/appStoreVersionExperimentTreatments", {
     method: "POST",
-    body: JSON.stringify({
-      data: {
-        type: "appStoreVersionExperimentTreatments",
-        attributes: { name },
-        relationships: {
-          experiment: { data: { type: "appStoreVersionExperimentsV2", id: experimentId } },
-        },
-      },
-    }),
+    body: JSON.stringify(buildCreateTreatmentBody(experimentId, name, appIconName)),
   });
   return {
     id: doc.data.id,

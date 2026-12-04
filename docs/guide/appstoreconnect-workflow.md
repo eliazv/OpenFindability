@@ -78,13 +78,16 @@ Syncs every experiment + its treatments for the project into `ascExperiments` /
 `ascExperimentTreatments` and prints their state.
 
 ```bash
-pnpm run asc:experiments -- --slug <slug> --create-experiment "Screenshots test" --element screenshot
-pnpm run asc:experiments -- --slug <slug> --add-treatment <ascExperimentId> --name "Variant B"
+pnpm run asc:experiments -- --slug <slug> --create-experiment "Icon test" --element icon [--traffic 50]
+pnpm run asc:experiments -- --slug <slug> --add-treatment <ascExperimentId> --name "Variant B" [--app-icon AppIconAlt]
 ```
 
-Creates an experiment / treatment shell via the API. Attaching the actual icon/screenshot/app
-preview assets to a treatment is still a manual App Store Connect UI step — this connector does not
-upload creative assets.
+Uses Apple's v2 experiment resources (`/v2/appStoreVersionExperiments`): an experiment belongs to
+the app (iOS platform), not to an App Store version, and `--traffic` is the percentage of visitors
+sent to the treatments (default 50). `--app-icon` sets the treatment's alternate icon: it must be an
+alternate app icon set shipped in an approved build (Xcode "Include All App Icon Assets").
+Screenshots/app previews for a treatment and starting the test are still App Store Connect UI
+steps — this connector does not upload creative assets for experiments.
 
 ## Report
 
