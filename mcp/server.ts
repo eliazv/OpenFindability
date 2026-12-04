@@ -2,6 +2,11 @@ import { fileURLToPath } from "node:url";
 import { dirname, join, isAbsolute } from "node:path";
 import { mkdir, readFile } from "node:fs/promises";
 import dotenv from "dotenv";
+import { createWarehouseReader,registerWarehouseTools } from "./warehouse-tools";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { createProviderCatalog } from "./provider-catalog";
+import { registerProviderTools } from "./provider-tools";
 import { createReadOnlyCatalog } from "./analytics-catalog";
 import { createAnalyticsServices, registerAnalyticsTools } from "./analytics-tools";
 import { google } from "googleapis";
@@ -742,6 +747,9 @@ server.tool("get_conversion_opportunities","Cached GA4 landing comparisons withi
 server.tool("get_review_themes","Recurring lexical themes and low-rating counts from cached Play reviews; not sentiment or causal analysis.",{slug:z.string(),days:windowDays},async({slug,days})=>{const data=readDashboardDataWith(mcpDb,"store",slug);const end=data.appReviews.map(r=>r.date).sort().at(-1);const start=end?new Date(Date.parse(end)-(days-1)*86400000).toISOString().slice(0,10):"";return resultText(reviewThemes(data.appReviews.filter(r=>r.date>=start)));});
 server.tool("get_portfolio_report","Build a Markdown portfolio report from local cached dashboard metrics, open opportunities and sanitized sync status.",{days:windowDays},async({days})=>({content:[{type:"text",text:buildPortfolioReport(readDashboardDataWith(mcpDb,"growth"),days)}]}));
 registerAnalyticsTools(server, createAnalyticsServices(createReadOnlyCatalog(join(projectRoot,"data","openfindability.db"))));
+registerProviderTools(server,createProviderCatalog(join(projectRoot,"data","openfindability.db")));
+const warehouseFile=resolve(projectRoot,process.env.WAREHOUSE_LOCAL_FILE||"data/openfindability.duckdb");
+if(existsSync(warehouseFile))registerWarehouseTools(server,createWarehouseReader(warehouseFile));
 
 async function main() {
   const transport = new StdioServerTransport();

@@ -65,7 +65,7 @@ export async function collectRevenueCatProductCharts(projectId:string, apiKey:st
       const query=new URLSearchParams({resolution:"2",segment:"store",start_date:startDate,end_date:date,aggregate:"total"});
       const response=await fetcher("https://api.revenuecat.com/v2/projects/"+encodeURIComponent(projectId)+"/charts/"+name+"?"+query,{
         headers:{Accept:"application/json",Authorization:"Bearer "+apiKey},
-        signal:AbortSignal.timeout(15000),
+        signal:AbortSignal.timeout(15000),redirect:"error",
       });
       if(!response.ok)return {name,status:"unavailable"};
       const payload:unknown=await response.json();

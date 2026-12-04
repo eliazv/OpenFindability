@@ -25,6 +25,7 @@
     "sync:bing": "tsx scripts/sync.ts bing_webmaster",
     "sync:cloudflare-ai": "tsx scripts/sync.ts cloudflare_ai",
     "sync:clarity": "tsx scripts/sync.ts clarity",
+    "warehouse:local": "tsx scripts/sync-local-warehouse.ts",
     "sync:warehouse": "tsx scripts/sync-warehouse.ts",
     "repair:analytics": "tsx scripts/repair-analytics-data.ts",
     "repair:play-metrics": "tsx scripts/repair-play-metrics.ts",
@@ -99,7 +100,7 @@
     "finance": "tsx scripts/finance.ts",
     "test:finance": "tsx --test tests/finance.test.ts tests/finance-estimates.test.ts",
     "mcp:remote": "tsx mcp/remote.ts",
-    "test:mcp": "tsx --test tests/mcp-analytics.test.ts tests/mcp-remote-auth.test.ts tests/mcp-catalog.test.ts tests/ga4-appsscript.test.mjs tests/mcp-http.test.ts"
+    "test:mcp": "tsx --test tests/mcp-analytics.test.ts tests/mcp-remote-auth.test.ts tests/mcp-catalog.test.ts tests/ga4-appsscript.test.mjs tests/mcp-http.test.ts tests/mcp-provider-expansion.test.ts tests/local-warehouse.test.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",

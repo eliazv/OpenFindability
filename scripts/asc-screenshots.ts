@@ -40,7 +40,7 @@ function parseArgs(argv: string[]) {
     else if (key === "--apply") args.apply = true;
   }
   if (!args.slug || !args.dir) throw new Error("Usage: asc-screenshots.ts --slug <slug> --dir <export dir> [--locales it=it,en=en-US] [--prune] [--apply]");
-  return args;
+  return {...args,slug:args.slug,dir:args.dir};
 }
 
 /** PNG width/height from the IHDR chunk, and whether it has an alpha channel. */
