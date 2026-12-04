@@ -2,10 +2,12 @@ import { createServer,type IncomingMessage,type ServerResponse } from "node:http
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createAnalyticsServices,registerAnalyticsTools,ANALYTICS_SCOPE } from "./analytics-tools";
+import { registerProviderTools } from "./provider-tools";
+import type { ProviderCatalog } from "./provider-catalog";
 import { authorize,protectedResource,type RemoteAuth } from "./remote-auth";
 
 /** Independent resource-server HTTP boundary. No env, DB writes or listen side effects. */
-export function createPrivateMcpHttpServer(auth:RemoteAuth,services:ReturnType<typeof createAnalyticsServices>,verify:typeof authorize=authorize){
+export function createPrivateMcpHttpServer(auth:RemoteAuth,services:ReturnType<typeof createAnalyticsServices>,verify:typeof authorize=authorize,providers?:ProviderCatalog){
  const origin=auth.mode==="oauth"?new URL(auth.resource).origin:undefined;
  const publicHost=origin?new URL(origin).host:undefined;
  const metadata="/.well-known/oauth-protected-resource";
@@ -34,6 +36,7 @@ export function createPrivateMcpHttpServer(auth:RemoteAuth,services:ReturnType<t
    if(Array.isArray(body)){json(res,400,{error:"batch_not_supported"});return;}
    const server=new McpServer({name:"openfindability-private-analytics",version:"0.2.0"});
    registerAnalyticsTools(server,services,true,auth.mode==="oauth");
+   if(providers)registerProviderTools(server,providers,auth.mode==="oauth");
    const transport=new StreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true});
    res.once("close",()=>{void server.close().catch(()=>{});});
    await server.connect(transport);await transport.handleRequest(req,res,body);

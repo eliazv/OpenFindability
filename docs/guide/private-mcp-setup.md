@@ -30,3 +30,6 @@ Use existing private Google Sheets export (GA4 daily metrics plus new OF_Ga4Land
 Run offline suites and typecheck/build on Node 24, then compare live reports to provider UI for at least two GSC/GA4 properties. Verify anonymous/wrong owner/expired/wrong audience/revoked tokens fail, origin/host checks, tool inventory excludes all mutations, and database remains unchanged. This branch is not a deployed service. Further work: live validation of the experimental GA4 v1alpha funnel, OAuth provider deployment and real ChatGPT client test, broader cached growth analytics and additional providers after output/privacy audit. Do not claim these are shipped until validated.
 
 References: [SDK v1](https://ts.sdk.modelcontextprotocol.io/server), [OpenAI authentication](https://developers.openai.com/plugins/build/auth), [GA4 Data API](https://developers.google.com/analytics/devguides/reporting/data/v1/basics), [GA4 quotas](https://developers.google.com/analytics/devguides/reporting/data/v1/quotas).
+
+## Optional provider expansion
+See [extended private MCP providers](private-mcp-provider-expansion.md) for opt-in Umami, RevenueCat, advertising and cached store analytics.

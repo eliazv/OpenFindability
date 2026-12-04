@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import { createReadOnlyCatalog } from "./analytics-catalog";
 import { createAnalyticsServices } from "./analytics-tools";
 import { createPrivateMcpHttpServer } from "./remote-http";
+import { createProviderCatalog } from "./provider-catalog";
 import { readRemoteAuth } from "./remote-auth";
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
@@ -16,6 +17,10 @@ if(!Number.isInteger(port)||port<1024||port>65535)throw new Error("Invalid MCP_R
 if(auth.mode==="oauth"&&new URL(auth.resource).pathname!=="/mcp")throw new Error("MCP_REMOTE_RESOURCE must use canonical /mcp path.");
 const path=process.env.MCP_REMOTE_DB_FILE;
 const services=createAnalyticsServices(path?createReadOnlyCatalog(resolve(root,path)):undefined);
-const http=createPrivateMcpHttpServer(auth,services);
+const enabled=process.env.MCP_REMOTE_EXTENDED_ENABLED==="true";
+const allowed=process.env.MCP_REMOTE_PROJECT_SLUGS?.split(",").map(s=>s.trim()).filter(Boolean);
+if(enabled&&(!path||!allowed?.length))throw new Error("Extended MCP requires MCP_REMOTE_DB_FILE and explicit MCP_REMOTE_PROJECT_SLUGS.");
+const providers=enabled&&path?createProviderCatalog(resolve(root,path),new Set(allowed)):undefined;
+const http=createPrivateMcpHttpServer(auth,services,undefined,providers);
 http.listen(port,"127.0.0.1",()=>console.error("Private analytics MCP listening on loopback port "+port));
 for(const signal of ["SIGINT","SIGTERM"] as const)process.on(signal,()=>http.close(()=>process.exit(0)));

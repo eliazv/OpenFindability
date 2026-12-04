@@ -15,7 +15,7 @@ function metricValue(
   return typeof value==="number"&&Number.isFinite(value)?value:undefined;
 }
 
-export async function syncRevenueCatProject(project: Project, date: string): Promise<{
+export async function syncRevenueCatProject(project: Project, date: string, options: {includeCharts?:boolean} = {}): Promise<{
   result: SyncResult;
   snapshots: MetricSnapshot[];
 }> {
@@ -37,6 +37,8 @@ export async function syncRevenueCatProject(project: Project, date: string): Pro
       Accept: "application/json",
       Authorization: `Bearer ${apiKey}`,
     },
+    signal: AbortSignal.timeout(15000),
+    redirect: "error",
   });
 
   if (!response.ok) {
@@ -46,8 +48,8 @@ export async function syncRevenueCatProject(project: Project, date: string): Pro
   const payload = (await response.json()) as RevenueCatOverviewMetrics;
   // Chart permission is optional; a denied or unavailable chart must not
   // discard a successful overview snapshot.
-  const charts = await collectRevenueCatProductCharts(project.revenueCatProjectId, apiKey, date);
-  const availableCharts = charts.charts.filter(c=>c.status==='available').length;
+  const charts = options.includeCharts===false ? undefined : await collectRevenueCatProductCharts(project.revenueCatProjectId, apiKey, date);
+  const availableCharts = charts?.charts.filter(c=>c.status==='available').length ?? 0;
   const createdAt = new Date().toISOString();
 
   return {
@@ -55,7 +57,7 @@ export async function syncRevenueCatProject(project: Project, date: string): Pro
       source: "revenuecat",
       projectId: project.id,
       status: payload.metrics?.some(m=>typeof m.value==="number") ? "success" : "no_data",
-      message: `Imported RevenueCat overview metrics (snapshot ${date}); product charts ${availableCharts}/${charts.charts.length} available.`,
+      message: `Imported RevenueCat overview metrics (snapshot ${date}); product charts ${availableCharts}/${charts?.charts.length ?? 0} available.`,
       inserted: { snapshots: 1, queries: 0, pages: 0 },
     },
     snapshots: [
