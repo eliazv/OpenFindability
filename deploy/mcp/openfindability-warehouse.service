@@ -1,0 +1,15 @@
+[Unit]
+Description=Publish local OpenFindability analytics warehouse
+
+[Service]
+Type=oneshot
+User=openfindability
+Group=openfindability
+WorkingDirectory=/opt/openfindability
+ExecStart=/usr/bin/pnpm warehouse:local -- --apply
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/openfindability/data

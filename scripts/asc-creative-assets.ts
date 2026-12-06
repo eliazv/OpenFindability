@@ -115,7 +115,7 @@ async function main() {
       relationships: { assetLibrary: { data: { type: "appAssetLibraries", id: library.id } } } } }) })).data;
     for (const op of created.attributes.uploadOperations ?? []) {
       const headers = Object.fromEntries((op.requestHeaders ?? []).map((h: { name: string; value: string }) => [h.name, h.value]));
-      const response = await fetch(op.url, { method: op.method, headers, body: new Uint8Array(item.bytes.subarray(op.offset, op.offset + op.length)), signal: AbortSignal.timeout(180_000) });
+      const response = await fetch(op.url, { method: op.method, headers, body: Uint8Array.from(item.bytes.subarray(op.offset, op.offset + op.length)), signal: AbortSignal.timeout(180_000) });
       if (!response.ok) throw new Error(`Upload of ${path.basename(item.file)} failed: HTTP ${response.status}`);
     }
     await api(`appAssetLibraryImages/${created.id}`, { method: "PATCH", body: JSON.stringify({ data: {

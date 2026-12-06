@@ -1,0 +1,12 @@
+# Local warehouse and MCP
+SQLite stays canonical. MotherDuck remains optional, with its existing incremental sync unchanged. The new local DuckDB is a full-generation rebuild from a consistent SQLite backup (not an incremental local sync). No network or MotherDuck credentials required. It reuses the same selected tables, views and metric dictionary. A failed generation leaves the previously published file untouched; the same-directory rename is atomic on Linux. If a reader on Windows blocks replacement, retry after closing it. The exclusive lock prevents concurrent builds; after a crash remove a stale .lock only after confirming no builder is active. The temporary source snapshot contains private data, so keep the target directory private; the final warehouse is filtered but still sensitive.
+
+Run pnpm warehouse:local -- --apply. Set WAREHOUSE_LOCAL_FILE to override data/openfindability.duckdb. Local MCP registers get_warehouse_report if the file exists at startup; restart after initial build. For remote MCP set MCP_REMOTE_WAREHOUSE_FILE and MCP_REMOTE_PROJECT_SLUGS in .env.mcp. Mount the published file or directory read-only to the MCP process; do not expose the database file via HTTP. The report registry uses fixed SELECT templates, bounded page size/date ranges and project filtering; no arbitrary SQL. Latest and freshness reports intentionally ignore date parameters. Original Google live tools still use the Google principal permissions, not the project slug allowlist for explicit property IDs. Limit the Google principal to approved properties.
+
+To schedule refresh, use an existing cron/systemd timer after the normal provider sync (never on every MCP request). Example for Linux, edit absolute paths:
+    30 4 * * * cd /opt/openfindability && /usr/bin/pnpm warehouse:local -- --apply
+No cron is installed by this branch. MotherDuck can be disabled by simply not scheduling/running sync:warehouse -- --apply. Existing cloud data is not deleted. The Tools page displays local file metadata, not a live health check.
+
+Test: pnpm typecheck; pnpm run test:mcp; pnpm run test:seo-geo. Test actual host/VPN, OAuth provider, HTTPS endpoint and client compatibility before enabling remote access. No automated deployment or OAuth issuer is provisioned.
+
+Deployment templates: [deploy/mcp](../../deploy/mcp/README.md) includes systemd service/timer and a TLS reverse proxy example. They are intentionally not installed automatically; adapt paths and file permissions first.
