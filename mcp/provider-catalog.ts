@@ -52,6 +52,27 @@ export function createProviderCatalog(path:string,allowed?:ReadonlySet<string>){
       return {...safe,metrics};
     }),nextOffset:rows.length>limit?offset+limit:null,warnings:[...warnings,"Detail rows may overlap, and absence is not zero. Mediation is not additive to network revenue. GEO observations may have overlapping windows."]};});
   },
+  summary(slugs:string[]|undefined,start:string,end:string,limit:number,offset:number){
+   const range=period(start,end);
+   if(!Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(offset)||offset<0||offset>10000)throw new ReportError("invalid_query","Invalid project pagination.");
+   return read(db=>{
+    const candidates=slugs?Array.from(new Set(slugs)).map(s=>project(db,s)): (db.prepare("SELECT slug FROM projects ORDER BY slug").all() as {slug:string}[]).filter(p=>!allowed||allowed.has(p.slug)).map(p=>project(db,p.slug));
+    const page=candidates.slice(offset,offset+limit);
+    const expectedDays=(Date.parse(end)-Date.parse(start))/86400000+1;
+    const aggregates=db.prepare(`SELECT source,currency,COUNT(DISTINCT date) AS observedDays,MIN(date) AS firstDate,MAX(date) AS lastDate,
+     CASE WHEN source='gsc' THEN SUM(clicks) END AS clicks,
+     CASE WHEN source='gsc' THEN SUM(impressions) END AS impressions,
+     CASE WHEN source IN ('ga4','umami') THEN SUM(pageviews) END AS pageviews,
+     CASE WHEN source='ga4' THEN SUM(sessions) END AS sessions,
+     CASE WHEN source='ga4' THEN SUM(key_events) END AS keyEvents,
+     CASE WHEN source IN ('admob','adsense') AND currency IS NOT NULL AND TRIM(currency)<>'' THEN SUM(revenue) END AS advertisingRevenue
+     FROM metric_snapshots WHERE project_id=? AND date BETWEEN ? AND ? GROUP BY source,currency ORDER BY source,currency`);
+    const snapshots=db.prepare(`SELECT date,currency,mrr,active_subscribers AS activeSubscribers,active_trials AS activeTrials,revenue AS rollingRevenue
+     FROM metric_snapshots WHERE project_id=? AND source='revenuecat' AND date BETWEEN ? AND ?
+     AND date=(SELECT MAX(date) FROM metric_snapshots WHERE project_id=? AND source='revenuecat' AND date BETWEEN ? AND ?) ORDER BY currency`);
+    return {mode:"cache",period:range,expectedDays,projects:page.map(p=>({slug:p.slug,name:p.name,sources:aggregates.all(p.id,start,end),revenueCatLatest:snapshots.all(p.id,start,end,p.id,start,end)})),nextOffset:offset+limit<candidates.length?offset+limit:null,warnings:[...warnings,"Source totals are observed rows only; incomplete coverage is not a full-period total. Never combine overlapping providers, projects or currencies. RevenueCat values are latest observations within the requested period. No net profit, tax, or cohort estimate is implied."]};
+   });
+  },
   status(slug:string){return read(db=>{const p=project(db,slug);return {slug,mode:"cache",rows:db.prepare("SELECT source,status,started_at AS startedAt,finished_at AS finishedAt FROM connector_runs WHERE project_id=? ORDER BY started_at DESC LIMIT 50").all(p.id)};});},
   opportunities(slug:string,limit:number){return read(db=>{const p=project(db,slug);return {slug,mode:"cache",rows:db.prepare("SELECT type,title,severity,score,detected_at AS detectedAt FROM opportunities WHERE project_id=? AND status='open' ORDER BY score DESC LIMIT ?").all(p.id,Math.min(100,Math.max(1,limit)))};});}
  };

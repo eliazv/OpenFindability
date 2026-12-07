@@ -100,6 +100,7 @@
     "finance": "tsx scripts/finance.ts",
     "test:finance": "tsx --test tests/finance.test.ts tests/finance-estimates.test.ts",
     "mcp:remote": "tsx mcp/remote.ts",
+    "mcp:smoke": "tsx scripts/mcp-smoke.ts",
     "test:mcp": "tsx --test tests/mcp-analytics.test.ts tests/mcp-remote-auth.test.ts tests/mcp-catalog.test.ts tests/ga4-appsscript.test.mjs tests/mcp-http.test.ts tests/mcp-provider-expansion.test.ts tests/local-warehouse.test.ts"
   },
   "dependencies": {

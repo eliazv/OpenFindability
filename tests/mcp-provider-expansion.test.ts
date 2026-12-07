@@ -35,3 +35,31 @@ test("extended registry has only read tools and catalog excludes credentials",as
  try{assert.equal(JSON.stringify(catalog.project("allowed")).includes("SECRET"),false);assert.throws(()=>catalog.project("denied"));registerProviderTools(server,catalog,true);await server.connect(st);await client.connect(ct);const {tools}=await client.listTools();assert.ok(tools.some(t=>t.name==="get_revenuecat_overview"));assert.ok(tools.some(t=>t.name==="get_umami_breakdown"));assert.ok(tools.every(t=>t.annotations?.readOnlyHint===true));}
  finally{await client.close();await server.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+test("project and portfolio summaries separate currency, rolling revenue and coverage",()=>{
+ const dir=mkdtempSync(join(tmpdir(),"of-summary-")),path=join(dir,"db");
+ try{
+ const db=new Database(path);
+ db.exec(`CREATE TABLE projects(id TEXT,slug TEXT,name TEXT,type TEXT,created_at TEXT,updated_at TEXT,umami_website_id TEXT,revenue_cat_project_id TEXT,admob_app_id TEXT,admob_app_id_ios TEXT,adsense_site_domain TEXT);
+ INSERT INTO projects VALUES('1','allowed','Allowed','web','','',NULL,NULL,NULL,NULL,NULL),('2','denied','Denied','app','','',NULL,NULL,NULL,NULL,NULL);
+ CREATE TABLE metric_snapshots(project_id TEXT,source TEXT,date TEXT,currency TEXT,clicks INTEGER,impressions INTEGER,pageviews INTEGER,sessions INTEGER,key_events INTEGER,revenue REAL,mrr REAL,active_subscribers INTEGER,active_trials INTEGER);
+ INSERT INTO metric_snapshots VALUES
+ ('1','gsc','2026-01-01',NULL,10,100,NULL,NULL,NULL,NULL,NULL,NULL,NULL),
+ ('1','admob','2026-01-01','EUR',NULL,NULL,NULL,NULL,NULL,5,NULL,NULL,NULL),
+ ('1','admob','2026-01-02','USD',NULL,NULL,NULL,NULL,NULL,6,NULL,NULL,NULL),
+ ('1','revenuecat','2026-01-01','EUR',NULL,NULL,NULL,NULL,NULL,100,20,10,2),
+ ('1','revenuecat','2026-01-02','EUR',NULL,NULL,NULL,NULL,NULL,110,22,11,3),
+ ('2','gsc','2026-01-01',NULL,999,999,NULL,NULL,NULL,NULL,NULL,NULL,NULL);`);
+ db.close();
+ const c=createProviderCatalog(path,new Set(["allowed"]));
+ const report=c.summary(undefined,"2026-01-01","2026-01-02",10,0);
+ assert.equal(report.projects.length,1);assert.equal(report.expectedDays,2);
+ const p=report.projects[0],rows=p.sources as Record<string,unknown>[];
+ assert.equal(rows.find(r=>r.source==="gsc")?.observedDays,1);
+ assert.equal(rows.find(r=>r.source==="gsc")?.clicks,10);
+ assert.deepEqual(rows.filter(r=>r.source==="admob").map(r=>r.advertisingRevenue),[5,6]);
+ assert.equal(rows.find(r=>r.source==="revenuecat")?.advertisingRevenue,null);
+ assert.equal((p.revenueCatLatest[0] as Record<string,unknown>).rollingRevenue,110);
+ assert.throws(()=>c.summary(["denied"],"2026-01-01","2026-01-02",1,0));
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});

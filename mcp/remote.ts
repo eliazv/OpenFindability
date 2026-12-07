@@ -19,7 +19,9 @@ if(auth.mode==="oauth"&&new URL(auth.resource).pathname!=="/mcp")throw new Error
 const path=process.env.MCP_REMOTE_DB_FILE;
 const enabled=process.env.MCP_REMOTE_EXTENDED_ENABLED==="true";
 const allowed=process.env.MCP_REMOTE_PROJECT_SLUGS?.split(",").map(s=>s.trim()).filter(Boolean);
-if(enabled&&(!path||!allowed?.length))throw new Error("Extended MCP requires MCP_REMOTE_DB_FILE and explicit MCP_REMOTE_PROJECT_SLUGS.");
+if(path&&!allowed?.length)throw new Error("Remote database access requires explicit MCP_REMOTE_PROJECT_SLUGS.");
+if(allowed?.length&&!path)throw new Error("MCP_REMOTE_PROJECT_SLUGS requires MCP_REMOTE_DB_FILE to enforce property mapping.");
+if(enabled&&!path)throw new Error("Extended MCP requires MCP_REMOTE_DB_FILE and explicit MCP_REMOTE_PROJECT_SLUGS.");
 const providers=enabled&&path?createProviderCatalog(resolve(root,path),new Set(allowed)):undefined;
 const projectFilter=allowed?.length?new Set(allowed):undefined;
 const services=createAnalyticsServices(path?createReadOnlyCatalog(resolve(root,path),projectFilter):undefined);
