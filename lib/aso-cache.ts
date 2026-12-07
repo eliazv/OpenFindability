@@ -6,6 +6,9 @@ export type AsoCachedRow = AppKeywordMetric & {
   observedAt: string;
 };
 
+/** The only store slice the ASO cache helpers touch. */
+export type AsoCacheData = Pick<AppData, "asoKeywordSnapshots" | "asoAppRankSnapshots">;
+
 export type AsoCacheLookupOptions = {
   keywords: string[];
   countries: string[];
@@ -14,11 +17,11 @@ export type AsoCacheLookupOptions = {
   maxAgeDays: number;
 };
 
-export function getFreshAsoCachedRows(data: AppData, options: AsoCacheLookupOptions): AsoCachedRow[] {
+export function getFreshAsoCachedRows(data: AsoCacheData, options: AsoCacheLookupOptions): AsoCachedRow[] {
   return getAsoCachedRows(data, options).filter((row) => row.cacheStatus === "fresh_cache");
 }
 
-export function getAsoCachedRows(data: AppData, options: AsoCacheLookupOptions): AsoCachedRow[] {
+export function getAsoCachedRows(data: AsoCacheData, options: AsoCacheLookupOptions): AsoCachedRow[] {
   const keywords = new Set(options.keywords.map(normalizeKeyword));
   const countries = new Set(options.countries.map(normalizeCountry));
   const cutoff = Date.now() - options.maxAgeDays * 86_400_000;
@@ -73,7 +76,7 @@ export function getAsoCachedRows(data: AppData, options: AsoCacheLookupOptions):
 }
 
 export function upsertAsoCacheRows(
-  data: AppData,
+  data: AsoCacheData,
   rows: AppKeywordMetric[],
   options: { projectId?: string; appId?: number; observedAt?: string; cacheStatus?: "live" | "history" },
 ): void {

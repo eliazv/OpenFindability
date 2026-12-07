@@ -4,14 +4,13 @@ import {
   getAsoCachedRows,
   getFreshAsoCachedRows,
   missingKeywordCountryPairs,
-  upsertAsoCacheRows,
   type AsoCachedRow,
 } from "@/lib/aso-cache";
 import { searchRespectAsoKeywords } from "@/lib/connectors/aso";
 import { aggregatePagesByUrl, aggregateQueriesByText } from "@/lib/report";
-import { readData, updateData } from "@/lib/store";
+import { readAsoResearchData, readProjects, writeAsoCacheSnapshots, type AsoResearchData } from "@/lib/store";
 import type { AggregatedRow } from "@/lib/report";
-import type { AppData, AppKeywordMetric, PageMetric, Project, SearchQueryMetric } from "@/lib/types";
+import type { AppKeywordMetric, PageMetric, Project, SearchQueryMetric } from "@/lib/types";
 
 export type AsoSeoResearchOptions = {
   slug: string;
@@ -39,9 +38,12 @@ type GscSlice = {
 };
 
 export async function writeAsoSeoResearchReport(options: AsoSeoResearchOptions): Promise<string> {
-  const data = await readData();
-  const project = findProject(data, options.slug);
-  const gscProject = findProject(data, options.gscSlug ?? options.slug);
+  const projects = await readProjects();
+  const project = findProject(projects, options.slug);
+  const gscProject = findProject(projects, options.gscSlug ?? options.slug);
+  // GSC rows are only matched through url/query needles: skip loading them when none are given.
+  const needsGsc = options.urlContains.length > 0 || options.queryContains.length > 0;
+  const data = await readAsoResearchData(needsGsc ? gscProject.id : undefined);
   const countries = options.countries.length > 0 ? options.countries : project.asoCountries ?? ["it"];
   const keywords = uniqueKeywords([...(project.asoKeywords ?? []), ...options.keywords]);
   const appId = options.respectAsoAppId ?? project.respectAsoAppId ?? project.appStoreTrackId;
@@ -77,10 +79,10 @@ export async function writeAsoSeoResearchReport(options: AsoSeoResearchOptions):
   return filePath;
 }
 
-function findProject(data: AppData, slug: string): Project {
-  const project = data.projects.find((candidate) => candidate.slug === slug);
+function findProject(projects: Project[], slug: string): Project {
+  const project = projects.find((candidate) => candidate.slug === slug);
   if (!project) {
-    throw new Error(`No project found with slug "${slug}". Configured slugs: ${data.projects.map((p) => p.slug).join(", ")}`);
+    throw new Error(`No project found with slug "${slug}". Configured slugs: ${projects.map((p) => p.slug).join(", ")}`);
   }
   return project;
 }
@@ -90,7 +92,7 @@ function uniqueKeywords(keywords: string[]): string[] {
 }
 
 async function fetchAsoRows(
-  data: AppData,
+  data: AsoResearchData,
   options: {
     keywords: string[];
     countries: string[];
@@ -166,12 +168,10 @@ async function fetchAsoRows(
     const fetchedRows = mergeKeywordRows(rows, historyRows);
 
     if (fetchedRows.length > 0) {
-      await updateData((current) => {
-        upsertAsoCacheRows(current, fetchedRows, {
-          projectId: options.projectId,
-          appId: options.appId,
-          observedAt: createdAt,
-        });
+      await writeAsoCacheSnapshots(fetchedRows, {
+        projectId: options.projectId,
+        appId: options.appId,
+        observedAt: createdAt,
       });
     }
 
@@ -186,12 +186,10 @@ async function fetchAsoRows(
     );
     if (historyRows.length > 0) {
       const observedAt = new Date().toISOString();
-      await updateData((current) => {
-        upsertAsoCacheRows(current, historyRows, {
-          projectId: options.projectId,
-          appId: options.appId,
-          observedAt,
-        });
+      await writeAsoCacheSnapshots(historyRows, {
+        projectId: options.projectId,
+        appId: options.appId,
+        observedAt,
       });
       return {
         rows: sortKeywordRows(mergeKeywordRows(freshRows, historyRows)),
@@ -323,7 +321,7 @@ function sortKeywordRows<T extends AppKeywordMetric>(rows: T[]): T[] {
   );
 }
 
-function buildGscSlice(data: AppData, project: Project, urlContains: string[], queryContains: string[]): GscSlice {
+function buildGscSlice(data: AsoResearchData, project: Project, urlContains: string[], queryContains: string[]): GscSlice {
   const normalizedUrlContains = urlContains.map(normalizeNeedle);
   const normalizedQueryContains = queryContains.map(normalizeNeedle);
 

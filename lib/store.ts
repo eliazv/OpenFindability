@@ -1,4 +1,5 @@
 import { db, getSqliteHandle, type AppDb } from "@/lib/db/client";
+import { putAsoCacheSnapshots } from "@/lib/sync-store";
 import { and, eq, getTableColumns, gte, inArray, lte, sql } from "drizzle-orm";
 import {
   ga4LandingMetrics as ga4LandingMetricsTable,
@@ -505,6 +506,45 @@ export function insertAscExperimentTreatmentWith(database: AppDb, treatment: Asc
 }
 export async function insertAscExperimentTreatment(treatment: AscExperimentTreatment): Promise<void> {
   insertAscExperimentTreatmentWith(db, treatment);
+}
+
+export type AsoResearchData = Pick<AppData, "projects" | "asoKeywordSnapshots" | "asoAppRankSnapshots" | "searchQueries" | "pageMetrics">;
+
+/**
+ * ASO research reads only what it uses: projects, the small ASO cache tables and, when asked,
+ * one project's GSC rows. A full readData() materializes every GSC row of every project and
+ * exhausts the Node heap on large databases.
+ */
+export function readAsoResearchDataWith(database: AppDb, gscProjectId?: string): AsoResearchData {
+  return getSqliteHandle(database).transaction(() => ({
+    projects: readProjectsWith(database),
+    asoKeywordSnapshots: database.select().from(asoKeywordSnapshotsTable).all().map(denull) as AsoKeywordSnapshot[],
+    asoAppRankSnapshots: database.select().from(asoAppRankSnapshotsTable).all()
+      .map((row) => ({ ...denull(row), appRank: row.appRank })) as AsoAppRankSnapshot[],
+    searchQueries: gscProjectId
+      ? (database.select().from(searchQueriesTable).where(eq(searchQueriesTable.projectId, gscProjectId)).all().map(denull) as SearchQueryMetric[])
+      : [],
+    pageMetrics: gscProjectId
+      ? (database.select().from(pageMetricsTable).where(eq(pageMetricsTable.projectId, gscProjectId)).all().map(denull) as PageMetric[])
+      : [],
+  }))();
+}
+export async function readAsoResearchData(gscProjectId?: string): Promise<AsoResearchData> {
+  return readAsoResearchDataWith(db, gscProjectId);
+}
+
+type AsoCacheWriteOptions = { projectId?: string; appId?: number; observedAt?: string };
+
+/** Upserts ASO cache snapshots row by row in one transaction, without a whole-store round trip. */
+export function putAsoCacheSnapshotsWith(database: AppDb, rows: AppKeywordMetric[], options: AsoCacheWriteOptions): void {
+  if (rows.length === 0) return;
+  getSqliteHandle(database).transaction(() => {
+    putAsoCacheSnapshots(database, rows, options);
+    bumpStoreRevision(database);
+  }).immediate();
+}
+export async function writeAsoCacheSnapshots(rows: AppKeywordMetric[], options: AsoCacheWriteOptions): Promise<void> {
+  putAsoCacheSnapshotsWith(db, rows, options);
 }
 
 /** Append-only App Store copy history, written without materializing the whole store. */

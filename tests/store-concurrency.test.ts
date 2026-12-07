@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { createDb, getSqliteHandle } from "../lib/db/client";
-import { appendAscMetadataSnapshotsWith, findAscExperimentWith, insertAscExperimentTreatmentWith, insertAscExperimentWith, readDataWith, replaceProjectAscExperimentsWith, StaleStoreSnapshotError, updateProjectWith, writeDataWith } from "../lib/store";
+import { appendAscMetadataSnapshotsWith, findAscExperimentWith, putAsoCacheSnapshotsWith, readAsoResearchDataWith, insertAscExperimentTreatmentWith, insertAscExperimentWith, readDataWith, replaceProjectAscExperimentsWith, StaleStoreSnapshotError, updateProjectWith, writeDataWith } from "../lib/store";
 import { observation } from "../lib/connectors/seo-geo-common";
 
 test("targeted metadata updates preserve analytics and invalidate stale full-store snapshots", () => {
@@ -168,5 +168,37 @@ test("App Store copy snapshots append without rewriting other tables", () => {
     assert.equal(after.ascMetadataSnapshots.length, 120);
     assert.deepEqual(after.metricSnapshots, stale.metricSnapshots);
     assert.throws(() => writeDataWith(database, before), StaleStoreSnapshotError);
+  } finally { getSqliteHandle(database).close(); }
+});
+
+test("ASO research reads a scoped slice and upserts cache snapshots without a full-store write", () => {
+  const database = createDb(":memory:", path.join(process.cwd(), "drizzle"));
+  try {
+    const data = readDataWith(database);
+    for (const id of ["a", "b"]) data.projects.push({ id, slug: id, name: id, type: "app", createdAt: "2026-10-01", updatedAt: "2026-10-01" });
+    data.searchQueries.push(
+      { id: "qa", projectId: "a", date: "2026-10-01", query: "quiz", clicks: 1, impressions: 2, ctr: 0.5, avgPosition: 3 },
+      { id: "qb", projectId: "b", date: "2026-10-01", query: "other", clicks: 1, impressions: 2, ctr: 0.5, avgPosition: 3 },
+    );
+    data.metricSnapshots.push({ id: "metric", projectId: "a", source: "gsc", date: "2026-10-01", clicks: 42, createdAt: "2026-10-01" });
+    writeDataWith(database, data);
+    const stale = readDataWith(database);
+
+    const scoped = readAsoResearchDataWith(database, "a");
+    assert.deepEqual(scoped.searchQueries.map((row) => row.id), ["qa"]);
+    assert.equal(readAsoResearchDataWith(database).searchQueries.length, 0);
+    assert.equal(Object.hasOwn(scoped, "metricSnapshots"), false);
+
+    const row = (popularityScore: number) => ({
+      id: "r", projectId: "a", date: "2026-12-07", keyword: "Quiz OSS", country: "IT",
+      popularityScore, difficultyScore: 34, opportunityScore: 50, appRank: 7, createdAt: "2026-12-07",
+    });
+    putAsoCacheSnapshotsWith(database, [row(60)], { projectId: "a", appId: 1, observedAt: "2026-12-07T09:00:00Z" });
+    putAsoCacheSnapshotsWith(database, [row(67)], { projectId: "a", appId: 1, observedAt: "2026-12-07T10:00:00Z" });
+    const after = readAsoResearchDataWith(database);
+    assert.deepEqual(after.asoKeywordSnapshots.map((s) => s.popularityScore), [67]);
+    assert.deepEqual(after.asoAppRankSnapshots.map((s) => [s.appRank, s.projectId, s.appId]), [[7, "a", 1]]);
+    assert.deepEqual(readDataWith(database).metricSnapshots, stale.metricSnapshots);
+    assert.throws(() => writeDataWith(database, stale), StaleStoreSnapshotError);
   } finally { getSqliteHandle(database).close(); }
 });

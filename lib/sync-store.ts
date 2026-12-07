@@ -59,9 +59,14 @@ export function putMediation(database:AppDb,rows:AdmobMediationMetric[]){
  for(const row of rows){del.run(row.projectId,row.date,row.adSourceId??row.adSourceName,row.format??"");database.insert(t.admobMediationMetrics).values(row).run();}
 }
 export function putAso(database:AppDb,project:Project,rows:AppKeywordMetric[]){
- const native=getSqliteHandle(database),cache={asoKeywordSnapshots:[],asoAppRankSnapshots:[]} as unknown as AppData;
- upsertAsoCacheRows(cache,rows,{projectId:project.id,appId:project.respectAsoAppId??project.appStoreTrackId});
+ const native=getSqliteHandle(database);
  for(const row of rows){native.prepare("DELETE FROM app_keywords WHERE project_id=? AND date=? AND lower(trim(keyword))=? AND lower(trim(country))=?").run(project.id,row.date,normalizeKeyword(row.keyword),normalizeCountry(row.country));database.insert(t.appKeywords).values(row).run();}
+ putAsoCacheSnapshots(database,rows,{projectId:project.id,appId:project.respectAsoAppId??project.appStoreTrackId});
+}
+/** Upserts reusable ASO keyword/rank snapshots row by row, without loading the store. Caller owns the transaction. */
+export function putAsoCacheSnapshots(database:AppDb,rows:AppKeywordMetric[],options:{projectId?:string;appId?:number;observedAt?:string}){
+ const native=getSqliteHandle(database),cache={asoKeywordSnapshots:[],asoAppRankSnapshots:[]} as unknown as AppData;
+ upsertAsoCacheRows(cache,rows,options);
  for(const row of cache.asoKeywordSnapshots){native.prepare("DELETE FROM aso_keyword_snapshots WHERE source=? AND date=? AND lower(trim(keyword))=? AND lower(trim(country))=?").run(row.source,row.date,normalizeKeyword(row.keyword),normalizeCountry(row.country));database.insert(t.asoKeywordSnapshots).values(row).run();}
  for(const row of cache.asoAppRankSnapshots){native.prepare("DELETE FROM aso_app_rank_snapshots WHERE source=? AND date=? AND project_id IS ? AND app_id IS ? AND lower(trim(keyword))=? AND lower(trim(country))=?").run(row.source,row.date,row.projectId??null,row.appId??null,normalizeKeyword(row.keyword),normalizeCountry(row.country));database.insert(t.asoAppRankSnapshots).values(row).run();}
 }

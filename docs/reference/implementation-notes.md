@@ -63,6 +63,7 @@ Detailed, per-topic notes on how each part of OpenFindability works and why: API
 - ASO keyword metrics are cached in `asoKeywordSnapshots` for reuse across projects.
 - App-specific ASO ranks are cached separately in `asoAppRankSnapshots`.
 - `pnpm run research:aso` writes reports to `project/<slug>/reports/` and can reuse cache unless `--refresh` is passed.
+- `research:aso` never calls `readData`/`updateData`: `readAsoResearchData` loads projects, the two ASO cache tables and the GSC rows of the GSC project only when `--url-contains`/`--query-contains` are given; `writeAsoCacheSnapshots` upserts snapshots row by row in one transaction (`putAsoCacheSnapshots` in `lib/sync-store.ts`, shared with `sync:aso`) and bumps the store revision. Loading the whole store exhausts the Node heap on a large database.
 - The ASO report (`buildAsoReportMarkdown` in `lib/report.ts`) includes a Trend section comparing the two most recent `appKeywords` snapshot dates per project (rank/opportunity/popularity delta), shown only when at least two dates exist.
 
 ## Monetization (RevenueCat, AdMob)
