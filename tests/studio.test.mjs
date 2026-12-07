@@ -29,6 +29,10 @@ test('multi-project discovery, public files, origin guard and isolated atomic sa
   }db.close();
   assert.equal((await discoverProjects({dbPath,repo:null,slug:null})).length,1);
   const started=await startServer(0,{dbPath,repo:null,slug:null});server=started.server;const base=`http://127.0.0.1:${started.port}`;
+  const brand = await fetch(base+'/brand/icon.svg');assert.equal(brand.status,200);assert.equal(brand.headers.get('content-type'),'image/svg+xml');assert.match(await brand.text(),/#76F9BA/);
+  const apple = await fetch(base+'/brand/apple-touch-icon.png',{method:'HEAD'});assert.equal(apple.status,200);assert.equal(apple.headers.get('content-type'),'image/png');
+  assert.equal((await fetch(base+'/brand/mark.svg')).status,404);
+  assert.equal((await fetch(base+'/brand/../package.json')).status,404);
   const health = await (await fetch(base+'/api/studio/status')).json();
   assert.equal(health.service,'openfindability-studio');assert.equal(health.protocol,1);
   const mapping = new DatabaseSync(dbPath);

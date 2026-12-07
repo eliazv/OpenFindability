@@ -1,3 +1,5 @@
+<img src="public/brand/icon.svg" alt="" width="80" height="80" />
+
 # OpenFindability
 
 Self-hosted growth intelligence for indie developers with apps and websites: unifies Google Search Console, Umami, Play Console, App Store Connect, RevenueCat, AdMob and AdSense — plus ASO keyword research via a local RespectASO instance — into one local SQLite-backed dashboard, with read/write store metadata (App Store text + PPO, Play Store listing) and a Claude Code MCP server.

@@ -13,6 +13,10 @@ import {SidebarProvider} from "@/components/ui/sidebar";
 export const metadata: Metadata = {
   title: "OpenFindability",
   description: "Open-source SEO and ASO intelligence for web and mobile projects.",
+  icons: {
+    icon: [{ url: "/brand/icon.svg", type: "image/svg+xml", sizes: "any" }],
+    apple: [{ url: "/brand/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export const dynamic = "force-dynamic";

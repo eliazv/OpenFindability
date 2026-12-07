@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import {usePathname} from "next/navigation";
-import {PanelsTopLeft,ChartNoAxesCombined,Search,Settings,SlidersHorizontal,PanelLeftClose,PanelLeftOpen} from "lucide-react";
+import {PanelsTopLeft,Search,Settings,SlidersHorizontal,PanelLeftClose,PanelLeftOpen} from "lucide-react";
 import {Button} from "@/components/ui/button";
+import {BrandIcon} from "@/components/brand-icon";
 import {ProjectAvatar} from "@/components/analytics/project-avatar";
 import type {SidebarProject} from "@/components/analytics/sidebar-editor";
 import {Sidebar,SidebarContent,SidebarFooter,SidebarGroup,SidebarGroupContent,SidebarGroupLabel,SidebarHeader,SidebarMenu,SidebarMenuButton,SidebarMenuItem,SidebarRail,useSidebar} from "@/components/ui/sidebar";
@@ -13,7 +14,7 @@ export function AppSidebar({projects,onSearch,onSettings,onOrganize}:{projects:S
  const visible=projects.filter(p=>!p.hidden),hidden=projects.length-visible.length;
  return <Sidebar collapsible="icon">
   <SidebarHeader className="gap-1">
-   <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col"><SidebarMenu className="min-w-0 flex-1"><SidebarMenuItem><SidebarMenuButton asChild size="lg" isActive={pathname==="/"} tooltip="Panoramica" className="h-10"><Link href="/" onClick={closeMobile} aria-label="Panoramica" aria-current={pathname==="/"?"page":undefined}><ChartNoAxesCombined className="size-5!"/><span className={labelClass+" font-semibold"}>OpenFindability</span></Link></SidebarMenuButton></SidebarMenuItem></SidebarMenu>
+   <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col"><SidebarMenu className="min-w-0 flex-1"><SidebarMenuItem><SidebarMenuButton asChild size="lg" isActive={pathname==="/"} tooltip="Panoramica" className="h-10"><Link href="/" onClick={closeMobile} aria-label="Panoramica" aria-current={pathname==="/"?"page":undefined}><BrandIcon/><span className={labelClass+" font-semibold"}>OpenFindability</span></Link></SidebarMenuButton></SidebarMenuItem></SidebarMenu>
    <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground group-data-[collapsible=icon]:size-9" onClick={toggleSidebar} aria-label={isMobile?"Chiudi navigazione":collapsed?"Espandi sidebar":"Comprimi sidebar"} title={isMobile?"Chiudi navigazione":collapsed?"Espandi sidebar (Ctrl+B)":"Comprimi sidebar (Ctrl+B)"}><CollapseIcon className="size-4"/></Button></div>
    <SidebarMenu><SidebarMenuItem><SidebarMenuButton tooltip="Cerca (Ctrl+K)" onClick={onSearch} aria-label="Cerca in OpenFindability" className="h-9 border border-sidebar-border bg-background/60 text-muted-foreground group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent"><Search/><span className={labelClass+" flex-1"}>Cerca…</span><kbd className="text-[10px] rounded border px-1 py-0.5 group-data-[collapsible=icon]:hidden">Ctrl K</kbd></SidebarMenuButton></SidebarMenuItem></SidebarMenu>
   </SidebarHeader>

@@ -75,7 +75,9 @@ export async function startServer(port = Number(process.env.STUDIO_PORT ?? 5177)
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
       let file;
       const match = url.pathname.match(/^\/p\/([a-z0-9-]+)\/(.+)$/);
-      if (match) {
+      if (url.pathname === '/brand/icon.svg' || url.pathname === '/brand/apple-touch-icon.png') {
+        file = await safePath(join(ROOT, 'public', 'brand'), basename(url.pathname));
+      } else if (match) {
         const p = projects.find(p => p.slug === match[1]); if (!p) { res.writeHead(404).end(); return; }
         const name = decodeURIComponent(match[2]);
         if (name.includes('\\') || name.split('/').some(part => part === '..' || part === '.')) throw new Error('Percorso non valido');
