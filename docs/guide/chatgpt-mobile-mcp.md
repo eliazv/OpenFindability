@@ -40,3 +40,7 @@ Check tool invocation, project restrictions, correct periods, live vs cache and 
 - Real endpoint, identity provider, credentials, snapshot refresh and ChatGPT connection have not been provisioned in this change.
 - Actual provider connectivity probe, product cohorts/churn, advanced growth diagnostics, finance (separate explicit scope), ASO/live store APIs, MotherDuck and controlled sync jobs require further implementation. Keep publishing/releases and project deletion out of remote read-only MCP.
 - Site-specific bridge/packaging depends on the selected hosting and authentication path; no fake manifest or untested public endpoint.
+
+## Site creation prompt (manual account step)
+
+In Work on ChatGPT web, use @Sites: Create a private OpenFindability plugin hosted on a Site. Connect to my existing authenticated MCP service only through a supported server-side connection, reuse its read-only tool schemas, preserve project authorization, keep tokens in secrets, and return model-readable results. Do not copy data or credentials into client code, publish publicly, or invent an endpoint. First use mock data for tests; ask for the actual service URL and authentication setup through the appropriate settings. After publishing privately, verify installation and tool execution from a normal mobile chat. If external MCP bridging is not supported on this account, stop and use the direct custom MCP or Sheets path.

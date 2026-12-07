@@ -1,6 +1,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
+async function main(){
 // Supply an already-issued read-only token in the environment, never the command line.
 const endpoint=process.env.MCP_SMOKE_URL,token=process.env.MCP_SMOKE_TOKEN;
 if(!endpoint||!token)throw new Error("Set MCP_SMOKE_URL and MCP_SMOKE_TOKEN in the environment.");
@@ -24,3 +25,6 @@ try{
  console.log("Discovered "+names.size+" read-only tools. "+[...names].sort().join(", "));
  console.log("Smoke checks passed; live providers and ChatGPT mobile still require separate validation.");
 }finally{await client.close();}
+
+}
+void main().catch(()=>{console.error("MCP smoke check failed. Verify endpoint, authorization and server logs.");process.exitCode=1;});
