@@ -1,6 +1,7 @@
 import { parseCsv, parseNonnegativeInteger } from "@/lib/csv";
 export const CHANNELS = ["google","facebook","massimo","mirco","instagram","tiktok","whatsapp","partner","locali","marafone","newsletter","territorio","store_search","store_browse","external_referral","unknown"] as const;
 export type Channel = typeof CHANNELS[number];
+export const CHANNEL_LABELS:Record<Channel,string>={google:"Google",facebook:"Facebook",massimo:"Massimo",mirco:"Mirco",instagram:"Instagram",tiktok:"TikTok",whatsapp:"WhatsApp",partner:"Partner",locali:"Locali e materiali",marafone:"Marafone",newsletter:"Newsletter / email",territorio:"QR territorio",store_search:"Ricerca nello store",store_browse:"Navigazione nello store",external_referral:"Referral esterni",unknown:"Non attribuiti"};
 export type Metric = "web_store_clicks"|"play_listing_acquisitions"|"apple_first_downloads"|"ga4_new_users"|"ga4_android_attribution"|"ga4_android_d7"|"ga4_self_report";
 export type AcquisitionRow = {channel:Channel;provider:"play"|"apple"|"ga4"|"umami";metric:Metric;campaign:string;source:string;value:number};
 const promoChannels = new Set<string>(CHANNELS.slice(0,12));

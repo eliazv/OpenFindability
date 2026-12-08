@@ -1,17 +1,18 @@
+import "dotenv/config";
 import { readFile,writeFile } from "node:fs/promises";
 import {google} from "googleapis";
 import {fetchPlayAcquisitionMonth} from "@/lib/connectors/play-gcs-stats";
 import {fetchAppleAcquisitionMonth} from "@/lib/connectors/asc-acquisition";
 import {fetchUmamiAcquisition} from "@/lib/connectors/umami-acquisition";
 import {ga4Acquisition} from "@/lib/connectors/ga4-acquisition";
-import {aggregate,parseAppleAcquisition,parsePlayAcquisition,summarize,type AcquisitionRow} from "@/lib/connectors/store-acquisition";
+import {aggregate,parseAppleAcquisition,parsePlayAcquisition,summarize,CHANNEL_LABELS,type Channel,type AcquisitionRow} from "@/lib/connectors/store-acquisition";
 
 async function main(){
  const args=process.argv.slice(2);
  const previous=new Date();previous.setUTCDate(1);previous.setUTCMonth(previous.getUTCMonth()-1);
  const month=args[0]==="--last-complete-month"?previous.toISOString().slice(0,7):args[0]??"";
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw new Error("Usage: pnpm report:app-acquisition YYYY-MM [--write-sheet] [--allow-partial] [--play-csv FILE] [--asc-tsv FILE]");
- const option=(flag:string)=>{const index=args.indexOf(flag);return index>=0?args[index+1]:undefined;};
+ const option=(flag:string)=>{const index=args.indexOf(flag);if(index<0)return undefined;const value=args[index+1];if(!value||value.startsWith("--"))throw new Error(flag+" requires a value");return value;};
  const start=month+"-01",last=new Date(start+"T00:00:00Z");last.setUTCMonth(last.getUTCMonth()+1);last.setUTCDate(0);const end=last.toISOString().slice(0,10);
  if(end>=new Date().toISOString().slice(0,10))throw new Error("Use a closed calendar month.");
  const pkg=process.env.ACQUISITION_PLAY_PACKAGE??"com.eliazavatta.vitaromagna",app=process.env.ACQUISITION_ASC_APP_ID??"6791934142",ga=process.env.ACQUISITION_GA4_PROPERTY_ID??"546621587";
@@ -39,7 +40,7 @@ async function main(){
  const out=option("--out")??`app-acquisition-${month}.json`;await writeFile(out,JSON.stringify(report,null,2)+"\n");
  console.log(JSON.stringify({period:report.period,status,rows:normalized.length,output:out},null,2));
  if(!args.includes("--write-sheet"))return;
- if(!normalized.length||(!args.includes("--allow-partial")&&Object.values(status).some(s=>s!=="available")))throw new Error("Refusing to overwrite Sheet with unavailable/partial report; inspect JSON, use --allow-partial deliberately.");
+ if(!normalized.length||(!args.includes("--allow-partial")&&Object.values(status).some(s=>s.startsWith("unavailable"))))throw new Error("Refusing to overwrite Sheet with unavailable/partial report; inspect JSON, use --allow-partial deliberately.");
  const id=process.env.ACQUISITION_SHEET_ID;
  if(!id)throw new Error("Set ACQUISITION_SHEET_ID explicitly; share editor access with the service account.");
  const credentials=JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_JSON||await readFile(process.env.GOOGLE_SERVICE_ACCOUNT_FILE??"","utf8"));
@@ -49,7 +50,9 @@ async function main(){
  const tab=meta.data.sheets?.find(s=>s.properties?.title==="Acquisizione")?.properties;
  if(tab?.sheetId===undefined||tab.sheetId===null)throw new Error("Acquisizione tab missing");
  const check=await sheets.spreadsheets.values.get({spreadsheetId:id,range:"Acquisizione!A1:H23"});
- if(check.data.values?.[0]?.[0]!=="Acquisizione app – VitaRomagna"||check.data.values?.[22]?.[2]!=="Metrica"||summary.some((r,i)=>check.data.values?.[4+i]?.[0]!==r[0]))throw new Error("Sheet layout changed, no write");
+ // If the same month already contains a provider metric, do not erase it on a transient failure.
+ if(check.data.values?.[1]?.[1]===start+" – "+end){const prior=check.data.values.slice(4,20);const names=["umami","play","apple","ga4_new_users","ga4_android_attribution","ga4_android_d7"];for(let i=0;i<names.length;i++){if(status[names[i]]!=="available"&&prior.some(r=>r[i+1]!==undefined&&r[i+1]!==""))throw new Error("Existing month has "+names[i]+" values but refresh is unavailable; previous snapshot preserved.");}}
+ if(check.data.values?.[0]?.[0]!=="Acquisizione app – VitaRomagna"||check.data.values?.[22]?.[2]!=="Metrica"||summary.some((r,i)=>check.data.values?.[4+i]?.[0]!==CHANNEL_LABELS[r[0] as Channel]))throw new Error("Sheet layout changed, no write");
  const rowCount=tab.gridProperties?.rowCount??0;
  if(normalized.length+23>rowCount)throw new Error("Acquisizione tab needs more rows; no write");
  const cell=(x:unknown)=>x===null||x===undefined?{}:typeof x==="number"?{userEnteredValue:{numberValue:x}}:{userEnteredValue:{stringValue:String(x)}};
