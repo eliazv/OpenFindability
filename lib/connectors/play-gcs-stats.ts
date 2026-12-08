@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import { google } from "googleapis";
+import { parsePlayAcquisition } from "@/lib/connectors/store-acquisition";
 import { createId } from "@/lib/id";
 import { parseCsv, parseNonnegativeInteger } from "@/lib/csv";
 import type { PlayInstallStat, Project, SyncResult } from "@/lib/types";
@@ -171,4 +172,17 @@ function skipped(projectId: string, message: string) {
     },
     stats: [] as PlayInstallStat[],
   };
+}
+
+/** One disjoint monthly traffic-source breakdown (not country or overview). */
+export async function fetchPlayAcquisitionMonth(packageName:string,month:string){
+ if(!/^[a-zA-Z0-9_.]+$/.test(packageName)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw new Error("Invalid Play package/month");
+ const bucket=process.env.GOOGLE_PLAY_STATS_BUCKET?.trim();
+ const auth=await getStorageAuth();
+ if(!bucket||!auth)throw new Error("Play Cloud Storage credentials not configured");
+ const storage=google.storage({version:"v1",auth});
+ const object=`stats/store_performance/store_performance_${packageName}_${month.replace("-","")}_traffic_source.csv`;
+ const buffer=await downloadObject(storage,bucket,object);
+ if(!buffer)throw new Error("Play traffic_source export not available");
+ return parsePlayAcquisition(decodeCsv(buffer),packageName,month);
 }
