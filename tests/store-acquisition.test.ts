@@ -12,3 +12,6 @@ test("Apple only first downloads of the selected monthly report",()=>{
  assert.equal(channelFor("qr_imola-20261111","Third-party referrals"),"territorio");
  assert.equal(channelFor("","App Store search"),"store_search");
 });
+
+import {parseUmamiAcquisition} from "../lib/connectors/umami-acquisition";
+test("Umami channel counts stay separate and reject duplicates",()=>{const rows=parseUmamiAcquisition([{value:"massimo",total:2},{value:"unknown",total:1}]);assert.equal(rows.find(r=>r.channel==="massimo")?.value,2);assert.equal(rows[0].metric,"web_store_clicks");assert.throws(()=>parseUmamiAcquisition([{value:"google",total:2},{value:"google",total:1}]));});

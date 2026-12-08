@@ -2,7 +2,7 @@ import {ga4AccessToken} from "./ga4";
 import {aggregate,channelFor,type AcquisitionRow,type Metric} from "./store-acquisition";
 type Report={rows?:{dimensionValues?:{value?:string}[];metricValues?:{value?:string}[]}[];rowCount?:number;metadata?:{subjectToThresholding?:boolean;dataLossFromOtherRow?:boolean}};
 const native={filter:{fieldName:"platform",inListFilter:{values:["Android","iOS"],caseSensitive:false}}};
-export async function ga4Acquisition(property:string,startDate:string,endDate:string,kind:"new"|"attribution"|"retention"):Promise<AcquisitionRow[]>{
+export async function ga4Acquisition(property:string,startDate:string,endDate:string,kind:"new"|"attribution"|"retention"|"self_report"):Promise<AcquisitionRow[]>{
  property=property.replace(/^properties\//,"");if(!/^\d+$/.test(property))throw new Error("Invalid GA4 property");
  const token=await ga4AccessToken();if(!token)throw new Error("GA4 credentials missing");
  const dates=[{startDate,endDate}];const android={filter:{fieldName:"platform",stringFilter:{matchType:"EXACT",value:"Android"}}};
@@ -21,6 +21,10 @@ export async function ga4Acquisition(property:string,startDate:string,endDate:st
    for(const r of rows){const dim=r.dimensionValues??[];if(Number(dim[1]?.value)!==7)continue;const channel=channelFor("",dim[2]?.value??"");output.push({channel,provider:"ga4",metric:"ga4_android_d7",campaign:"",source:"Android consented cohort D7",value:value(r)});}
   }
   return aggregate(output);
+ }
+ if(kind==="self_report"){
+  const rows=await run({dateRanges:dates,dimensions:[{name:"customEvent:origin"},{name:"platform"}],metrics:[{name:"eventCount"}],dimensionFilter:{andGroup:{expressions:[native,{filter:{fieldName:"eventName",stringFilter:{matchType:"EXACT",value:"acquisition_self_report"}}}]}},limit:10000});
+  return aggregate(rows.map(r=>{const origin=r.dimensionValues?.[0]?.value??"",platform=r.dimensionValues?.[1]?.value??"";const channel=origin==="store_search"?"store_search":channelFor("",origin);return {channel,provider:"ga4",metric:"ga4_self_report",campaign:origin==="passaparola"?"passaparola":origin==="other"?"other":"",source:platform==="Android"?"Android self-report":platform==="iOS"?"iOS self-report":"Other self-report",value:value(r)};}));
  }
  const dims=kind==="new"?["firstUserSource","firstUserMedium","firstUserCampaignName","platform"]:["customEvent:channel","customEvent:campaign","platform"];
  const rows=await run({dateRanges:dates,dimensions:dims.map(name=>({name})),metrics:[{name:kind==="new"?"newUsers":"eventCount"}],dimensionFilter:kind==="new"?native:{andGroup:{expressions:[android,{filter:{fieldName:"eventName",stringFilter:{matchType:"EXACT",value:"app_install_attribution"}}}]}},limit:100000});
