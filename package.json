@@ -37,6 +37,8 @@
     "sync:ga4-landing": "tsx scripts/sync.ts ga4_landing",
     "audit:performance": "tsx scripts/audit-performance.ts",
     "intervention": "tsx scripts/interventions.ts",
+    "report:app-acquisition": "tsx scripts/store-acquisition-report.ts",
+    "test:app-acquisition": "tsx --test tests/store-acquisition.test.ts",
     "report:growth-evidence": "tsx scripts/growth-evidence-report.ts",
     "test:growth-evidence": "tsx --test tests/growth-evidence.test.ts tests/play-data-quality.test.ts",
     "sync:umami": "tsx scripts/sync.ts umami",
