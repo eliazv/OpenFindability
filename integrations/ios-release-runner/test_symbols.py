@@ -62,6 +62,17 @@ class SymbolsTests(unittest.TestCase):
             self.assertEqual(2, len(zipped.namelist()))
             self.assertTrue(all(name.startswith("dSYMs/") for name in zipped.namelist()))
 
+    def test_nested_watch_binary_requires_its_own_matching_symbols(self):
+        watch = self.app / "PlugIns/Watch.app"
+        watch.mkdir(parents=True)
+        (watch / "Info.plist").write_bytes(plistlib.dumps({"CFBundleExecutable": "Watch"}))
+        (watch / "Watch").write_bytes(b"watch-mach-o")
+        watch_uuid = ("33333333-3333-3333-3333-333333333333", "arm64_32")
+        with patch.object(symbols, "uuids", side_effect=lambda p: {
+                watch_uuid if p.name == "Watch" else DART if p.name in ("App", "App.framework.dSYM") else MAIN}):
+            with self.assertRaisesRegex(ValueError, "Missing matching dSYM.*Watch"):
+                symbols.archive_symbols(self.archive, self.output, "flutter")
+
     def test_upload_failure_blocks_release_but_keeps_recovery_artifacts(self):
         with patch.object(symbols, "upload_tool", return_value=Path("upload-symbols")), \
                 patch.object(symbols.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "upload")):

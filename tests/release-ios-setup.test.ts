@@ -30,6 +30,13 @@ test("reads Release settings of shipped targets, app first, without test targets
   assert.equal(targets[1].entitlements, "Widget/Widget.entitlements");
 });
 
+test("compact Xcode objects retain nested Release settings and every shipped target", () => {
+  const compact = pbxproj.replace(/\t\t[A-F0-9]{24}[^\n]*= \{\n[\s\S]*?^\t\t\};/gm,
+    (object) => object.replace(/\s*\n\s*/g, ' '));
+  assert.deepEqual(parseNativeTargets(compact), parseNativeTargets(pbxproj));
+  assert.throws(() => parseNativeTargets(compact.replace('};', ';')), /Unclosed/);
+});
+
 test("entitlements require production push and keep array values", () => {
   const plist = `<plist><dict>
     <key>aps-environment</key><string>development</string>

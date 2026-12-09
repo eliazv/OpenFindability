@@ -31,8 +31,33 @@ function setting(block: string, name: string): string | undefined {
 /** Objects of one pbxproj section by ID. Reads the text only: nothing in the app runs. */
 function section(source: string, isa: string): Map<string, string> {
   const body = new RegExp("/\\* Begin " + isa + " section \\*/([\\s\\S]*?)/\\* End " + isa + " section \\*/").exec(source)?.[1] ?? "";
-  // The closing brace must match the object's indentation: buildSettings nests its own.
-  return new Map([...body.matchAll(/^([\t ]*)([A-F0-9]{24})\b[^\n]*= \{\r?\n([\s\S]*?)^\1\};/gm)].map((match) => [match[2], match[3]]));
+  const objects = new Map<string, string>();
+  const starts = /^[\t ]*([A-F0-9]{24})\b[^=\r\n]*=\s*\{/gm;
+  for (let match; (match = starts.exec(body));) {
+    const start = starts.lastIndex;
+    let depth = 1, quoted = false, escaped = false, comment = false, lineComment = false;
+    let cursor = start;
+    for (; cursor < body.length && depth; cursor++) {
+      const ch = body[cursor], next = body[cursor + 1];
+      if (lineComment) { if (ch === '\n') lineComment = false; continue; }
+      if (comment) { if (ch === '*' && next === '/') { comment = false; cursor++; } continue; }
+      if (quoted) {
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === '"') quoted = false;
+        continue;
+      }
+      if (ch === '/' && next === '*') { comment = true; cursor++; }
+      else if (ch === '/' && next === '/') { lineComment = true; cursor++; }
+      else if (ch === '"') quoted = true;
+      else if (ch === '{') depth++;
+      else if (ch === '}') depth--;
+    }
+    if (depth) throw new Error(`Unclosed ${isa} object ${match[1]}`);
+    objects.set(match[1], body.slice(start, cursor - 1));
+    starts.lastIndex = cursor;
+  }
+  return objects;
 }
 
 /** App and extension targets with their Release settings; test targets are left out. */

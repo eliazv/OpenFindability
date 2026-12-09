@@ -23,6 +23,7 @@ const DEVICES: Record<string, { type: string; sizes: [number, number][] }> = {
   "iphone-large": { type: "APP_IPHONE_67", sizes: [[1320, 2868], [1290, 2796], [1260, 2736]] },
   "iphone-medium": { type: "APP_IPHONE_61", sizes: [[1206, 2622], [1179, 2556]] },
   "ipad-13": { type: "APP_IPAD_PRO_3GEN_129", sizes: [[2064, 2752], [2048, 2732]] },
+  "watch-416x496": { type: "APP_WATCH_SERIES_10", sizes: [[416, 496]] },
 };
 
 type Json = { data: any; included?: any[] };

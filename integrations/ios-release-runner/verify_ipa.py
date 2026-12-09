@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from bundle_layout import shipped_bundles
 
 
 def verify(ipa):
@@ -15,7 +16,7 @@ def verify(ipa):
         subprocess.run(["ditto", "-x", "-k", ipa, temporary], check=True)
         mains = list((Path(temporary) / "Payload").glob("*.app"))
         assert len(mains) == 1, "Expected one main app"
-        bundles = [mains[0], *mains[0].glob("PlugIns/*.appex")]
+        bundles = shipped_bundles(mains[0])
         found = []
         for bundle in bundles:
             info = plistlib.loads((bundle / "Info.plist").read_bytes())

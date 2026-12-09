@@ -11,6 +11,7 @@ import re
 import subprocess
 import zipfile
 from pathlib import Path
+from bundle_layout import shipped_bundles
 
 
 def uuids(path):
@@ -37,7 +38,7 @@ def archive_symbols(archive, output, framework):
         raise ValueError("Expected exactly one archived application.")
     app = apps[0]
     binaries = []
-    for product in [app, *sorted((app / "PlugIns").glob("*.appex"))]:
+    for product in shipped_bundles(app):
         with (product / "Info.plist").open("rb") as handle:
             info = plistlib.load(handle)
         binaries.append(product / info["CFBundleExecutable"])
