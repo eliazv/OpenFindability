@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from bundle_layout import shipped_bundles
+from bundle_layout import layout_problems, shipped_bundles
 
 
 def verify(ipa):
@@ -16,6 +16,8 @@ def verify(ipa):
         subprocess.run(["ditto", "-x", "-k", ipa, temporary], check=True)
         mains = list((Path(temporary) / "Payload").glob("*.app"))
         assert len(mains) == 1, "Expected one main app"
+        problems = layout_problems(mains[0])
+        assert not problems, "Bad bundle layout: " + "; ".join(problems)
         bundles = shipped_bundles(mains[0])
         found = []
         for bundle in bundles:
